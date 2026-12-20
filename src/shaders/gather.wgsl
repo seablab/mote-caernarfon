@@ -13,6 +13,8 @@ override FOR_SPLITS : bool = false;
 @group(0) @binding(1) var<storage, read> nodes : array<Node>;
 @group(0) @binding(2) var<storage, read> field : array<f16>;
 @group(0) @binding(3) var<uniform> F : Frame;
+@group(0) @binding(4) var gis_mask : texture_2d<f32>;
+@group(0) @binding(5) var gis_sampler : sampler;
 
 var<workgroup> near_ : atomic<u32>;
 var<workgroup> far_ : atomic<u32>;
@@ -164,8 +166,41 @@ fn consider(slot: u32, level: u32, size: u32, c: vec3i, corner: vec3i, times: f3
     // Places are as many as grid cells, which lie closer where the grid stands askew.
     let askew = abs(up.x) + abs(up.y) + abs(up.z);
     if (chance > 0.75 * stone_patch(spot, size) * askew) { return; }
-    let sand = arid_at(spot) * (1.0 - 0.8 * relief);
-    if (chance > stone_share(size, rock, sand, snow_on(up, altitude(spot))) * stone_patch(spot, size) * askew) { return; }
+    var sand = arid_at(spot) * (1.0 - 0.8 * relief);
+    var high_s = altitude(spot);
+    var snow_s = snow_on(up, high_s);
+    var welsh_stone_scale = 1.0;
+    if (F.dem_mode > 0.5) {
+        let duv = dem_uv_spot(F, spot);
+        if (duv.z > 0.01) {
+            let gis = textureSampleLevel(gis_mask, gis_sampler, duv.xy, 0.0);
+            sand *= (1.0 - duv.z);
+            snow_s *= (1.0 - duv.z);
+            // In Caernarfon:
+            //  1) ZERO big smooth boulders sticking out of the Menai Strait or River Seiont water (< 0.45 m ODN)!
+            //  2) Keep crisp coastal shingle pebbles & beach cobbles (size >= 23u) along the tidal foreshore (0.4..2.3 m)!
+            //  3) Keep inland Welsh meadows grassy & turf-like (only occasional mossy field stones, plus scree on Snowdonia crags).
+            let above_water = smoothstep(0.42, 0.85, high_s);
+            let shingle_band = above_water * (1.0 - smoothstep(2.4, 4.0, high_s));
+            let upland_crag = max(gis.b, smoothstep(230.0, 460.0, high_s));
+            if (size < 23u) {
+                // Suppress giant 1-3 m smooth alpine boulders on BOTH water and flat pastures; keep only on high Snowdonia/quarry crags
+                welsh_stone_scale = mix(1.0, mix(0.0, 0.65, upland_crag) * above_water, duv.z);
+            } else if (size < 25u) {
+                // Coastal beach cobbles (15-40 cm): crisp along tidal shingle shore & crags, sparse on meadows, ZERO protruding above water!
+                let dens = max(shingle_band * 1.15, max(upland_crag * 0.75, (1.0 - gis.g) * 0.10)) * above_water;
+                welsh_stone_scale = mix(1.0, dens, duv.z);
+            } else {
+                // Fine gravel & beach pebbles (< 15 cm): photorealistic shingle beach right at viewer's feet, subtle scattered field stones inland!
+                let dens = max(shingle_band * 1.45, max(upland_crag * 0.85, mix(0.22, 0.12, gis.g))) * mix(0.12, 1.0, above_water);
+                welsh_stone_scale = mix(1.0, dens, duv.z);
+            }
+        } else if (high_s < 0.45) {
+            // Never spawn procedural rocks on open oceans anywhere on Planet Earth!
+            return;
+        }
+    }
+    if (chance > stone_share(size, rock, sand, snow_s) * welsh_stone_scale * stone_patch(spot, size) * askew) { return; }
 
     // Straight down, or up, to the ground. It must land in its own grid cell, so every stone has one owner.
     let ground = below(c, size);

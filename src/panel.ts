@@ -4,6 +4,8 @@
  * only the mark, and the circle opens it out again. The mark never moves, so it is always where the hand left it; while
  * the panel is shut nothing is measured for it. The frame rate is apart, plain text in a corner, with its own switch (V).
  */
+import { isTypingInUi } from './tornusBridge.ts';
+
 export const byId = <T extends HTMLElement>(id: string): T => {
     const element = document.getElementById(id);
     if (!element) throw new Error(`the page has no #${id}`);
@@ -72,9 +74,10 @@ export class Panel {
             this.buttons.push({ control, button });
         }
         window.addEventListener('keydown', (event) => {
+            if (isTypingInUi(event)) return;
             if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
             if (event.code === 'KeyH') { this.toggle(); return; }
-            const hit = controls.find((c) => event.code === `Key${c.key}`);
+            const hit = controls.find((c) => event.code === (/^\d$/.test(c.key) ? `Digit${c.key}` : `Key${c.key}`));
             if (hit) this.run(hit);
         });
         this.toggler.addEventListener('click', () => this.toggle());
@@ -85,8 +88,9 @@ export class Panel {
     get visible(): boolean { return this.shown && this.open; }
 
     /** Shows the panel for the first time, once the start-up screen has gone. */
-    show(): void {
+    show(startOpen = true): void {
         this.shown = true;
+        this.open = startOpen;
         this.place();
         this.refresh();
     }

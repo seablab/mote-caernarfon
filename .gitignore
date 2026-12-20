@@ -1,4 +1,7 @@
 node_modules/
 dist/
 scratch/
+.tornus-cache/
+.tornus-sessions/
+.DS_Store
 *.log

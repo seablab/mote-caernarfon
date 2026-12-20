@@ -2,6 +2,8 @@
  * WHY: a free camera to fly by hand. Keys are read by their place on the keyboard, not their letter, so
  * the same fingers work on every layout.
  */
+import { isTypingInUi } from './tornusBridge.ts';
+
 export type Vec3 = [number, number, number];
 
 export interface View { eye: Vec3; right: Vec3; up: Vec3; ahead: Vec3; fov: number }
@@ -142,6 +144,7 @@ export class Camera {
             this.speed = Math.max(0.1, Math.min(2000, this.speed * Math.exp(-Math.sign(event.deltaY) * 0.18)));
         }, { passive: false });
         window.addEventListener('keydown', (event) => {
+            if (isTypingInUi(event)) return;
             if (event.ctrlKey || event.metaKey || event.altKey) return;
             if (!(event.code in MOVES) && !event.code.startsWith('Shift')) return;
             // A button that was just clicked keeps the focus, and Space belongs to it. The other keys still steer.

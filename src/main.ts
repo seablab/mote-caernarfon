@@ -3,20 +3,41 @@
  * ground is in (loading.ts). `window.mote` holds the levers: every constant that shapes the look can be changed there
  * while the picture runs.
  *
- * Address options: ?scene=marbles (step 1), ?splats=20 (millions, marbles only), ?height=1440 (lines drawn
- * inside; the upscaler makes up the window's own, or with smoothing off a stretch; without it every pixel of the window is
- * drawn), ?room=2 (times 1.9 GB the ground may use: 2 unless asked, at most about 2.6 where a buffer stops at 2 GB).
+ * Address options:
+ *  - ?world=caernarfon (default: real-terrain Caernarfon & Segontium 3-Era Temporal Twin)
+ *  - ?world=procedural (stock mote.gs procedural Earth + 4 procedural scenarios)
+ *  - ?era=roman_200ad | medieval_1315ad | modern_1890_2026
+ *  - ?bookmark=walk_castle | walk_segontium | walk_seiont | castle | segontium | snowdonia
+ *  - ?scene=marbles, ?height=720, ?room=2, ?fresh=1
  */
 import { Camera, type Vec3 } from './camera.ts';
+import { bngToPlanetWorld, planetWorldToBng } from './gis/bng.ts';
+import { loadCaernarfonGis, type GisGpuResources } from './gis/terrainData.ts';
 import { NoGpu, openGpu, type Gpu } from './gpu/device.ts';
 import { Renderer } from './gpu/frame.ts';
 import { Governor } from './gpu/governor.ts';
+import { loadPbrResources } from './gpu/pbrAssets.ts';
 import { Loading } from './loading.ts';
 import { Panel, showTrouble, type Control, type Slide } from './panel.ts';
 import { buildMarbles, marbleField, type Marbles } from './scene/marbles.ts';
-import { Day, sunHeight } from './world/day.ts';
-import { MOST_FAMILIES, RADIUS, ROOM_SHARE, buildGround, largestRoom, roomOf, type Ground } from './world/ground.ts';
 import { Steady } from './steady.ts';
+import { TemporalTwinUi } from './temporalUi.ts';
+import { clearPersistedSession, installTornusBridge, isTypingInUi, loadPersistedSession } from './tornusBridge.ts';
+import {
+    CAERNARFON_BOOKMARKS,
+    DEFAULT_LAYER_VISIBILITY,
+    ERA_CONFIG,
+    getCaernarfonLabels,
+    type CameraBookmark,
+    type GisLayerVisibility,
+    type HistoricalEra,
+} from './world/caernarfon.ts';
+import { Day, sunHeight } from './world/day.ts';
+import { loadCaernarfonAaaSuite, populateCaernarfonInstances, type CaernarfonAaaSuite } from './world/foliageScatter.ts';
+import { MOST_FAMILIES, RADIUS, ROOM_SHARE, buildGround, largestRoom, roomOf, type Ground } from './world/ground.ts';
+import { runScenario, type ScenarioId } from './world/scenarios.ts';
+import { buildOutpostDemo, buildSpawns, type SpawnContext } from './world/spawns.ts';
+import { surveyLocalPatch, type TopologyGrid } from './world/topology.ts';
 import { Walker } from './world/walker.ts';
 
 // The engine's code has been read and runs: from here on it says itself what went wrong (index.html).
@@ -69,15 +90,36 @@ async function marbles(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<St
 }
 
 const PLACE: Vec3 = [0.2, 0.6, -0.8];       // where the walk begins, as a direction from the middle
-const HOURS = 15.5;                         // and when
+const HOURS = 15.4;                         // golden North Wales afternoon light
 const STAND = 8;                            // seconds on the ground before taking off, at most
 const DRAG = 0.008;                         // hours for each pixel of mouse travel, with L held
 
 async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<Stage> {
     const { look } = renderer;
+    // Default to Caernarfon real-terrain Temporal Twin unless `?world=procedural`, `?scenario=...`, or `?demo=...` is asked.
+    const explicitWorld = options.get('world');
+    const wantsProcedural = explicitWorld === 'procedural' || options.has('scenario') || options.has('demo');
+    let gis: GisGpuResources | null = null;
+    if (!wantsProcedural) {
+        try {
+            const [loadedGis, loadedPbr] = await Promise.all([
+                loadCaernarfonGis(gpu),
+                loadPbrResources(gpu).catch(() => null),
+            ]);
+            gis = loadedGis;
+            if (loadedPbr) renderer.setPbr(loadedPbr);
+        } catch (err) {
+            console.warn('[mote] Caernarfon GIS load failed; falling back to procedural Earth:', err);
+            gis = null;
+        }
+    }
+    const worldMode: 'caernarfon' | 'procedural' = gis?.enabled ? 'caernarfon' : 'procedural';
+    let aaaSuite: CaernarfonAaaSuite | null = null;
+
     // The store's size is a setting: more room on the card, more ground held at full detail. A buffer may be 2 GB at most.
     const share = Math.min(number('room', ROOM_SHARE), largestRoom(gpu.device.limits));
-    const scene: Ground = await buildGround(gpu, roomOf(share));
+    const scene: Ground = await buildGround(gpu, roomOf(share), gis ?? undefined);
+    renderer.setGis(gis);
     await renderer.setScene(scene);
     camera.round = true;
     renderer.round = true;
@@ -86,23 +128,19 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<Sta
     look.sun = day.sun;
     const at_ = (hours: number): void => { day.set(hours); look.sun = day.sun; };
     let dragging = false;
-    window.addEventListener('keydown', (event) => { if (event.code === 'KeyL') dragging = true; });
+    window.addEventListener('keydown', (event) => { if (!isTypingInUi(event) && event.code === 'KeyL') dragging = true; });
     window.addEventListener('keyup', (event) => { if (event.code === 'KeyL') dragging = false; });
     window.addEventListener('blur', () => { dragging = false; });
     camera.grab = (x) => { if (dragging) at_(day.hours + x * DRAG); return dragging; };
     renderer.onFeet = (from, heights, probes) => walker.hear(from, heights, probes);
     camera.guide = (_, wish) => walker.guide(camera, wish);
     camera.halt = () => walker.halt(camera);
-    // The ground on screen is fine enough once no more than 0.2 % of its bricks are too coarse: the mark the log
-    // measured cold starts by (2026-12-18, "Ground that settles").
+
     const settled = (): number => {
         const { pages, late } = renderer.drawn;
         return pages === 0 ? 0 : late <= pages * 0.002 ? 1 : Math.min(0.99, 1 - late / pages);
     };
-    // Visitors expect to fly. The eye is set down on the ground first, by walking, and takes off once the screen has
-    // settled and the ground under it has held it still for a second: taken off at the first touch, it hung 9.5 m up once
-    // the coarse ground below grew fine, and with the screen settled alone, 3 m (the ground underfoot is out of view).
-    // A card that never settles takes off after `STAND` seconds on the ground all the same.
+
     let landing = false;
     let stood = 0;
     let still = 0;
@@ -110,11 +148,66 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<Sta
     const walk = (on: boolean): void => {
         landing = false;
         camera.walking = on;
-        camera.speed = on ? 3 : 40;
+        camera.speed = on ? 4 : 45;
     };
+
+    const rawEra = options.get('era');
+    let activeEra: HistoricalEra = (
+        rawEra === 'roman_200ad' || rawEra === 'medieval_1315ad' || rawEra === 'victorian_1890' || rawEra === 'modern_2026'
+    )
+        ? rawEra
+        : 'medieval_1315ad';
+    const layers: GisLayerVisibility = { ...DEFAULT_LAYER_VISIBILITY };
+    let activeLabels = worldMode === 'caernarfon' && gis ? getCaernarfonLabels(gis, activeEra) : [];
+
+    const applyEraLook = (era: HistoricalEra): void => {
+        const cfg = ERA_CONFIG[era];
+        look.eraForest = cfg.eraForest;
+        look.eraPasture = cfg.eraPasture;
+        look.eraUrban = cfg.eraUrban;
+        look.eraIndustrial = cfg.eraIndustrial;
+        look.eraOrtho = cfg.eraOrtho;
+    };
+
+    let initialHold = worldMode === 'caernarfon';
+    let holdHomeEye: Vec3 | null = null;
+    let holdHomeTarget: Vec3 | null = null;
+
+    const goToBookmark = (id: CameraBookmark['id'] | 'seiont'): string => {
+        if (!gis) return 'procedural mode';
+        const resolvedId: CameraBookmark['id'] = id === 'seiont' ? 'walk_seiont' : id;
+        const bm = CAERNARFON_BOOKMARKS.find((b) => b.id === resolvedId) ?? CAERNARFON_BOOKMARKS[0]!;
+        walk(false);
+        camera.speed = bm.walking ? 10 : 45;
+        walker.forget();
+        const eyeAlt = bm.walking
+            ? Math.max(0.6, gis.sampleElevation(bm.eyeBng[0], bm.eyeBng[1])) + bm.eyeBng[2]
+            : bm.eyeBng[2];
+        const lookAlt = bm.walking
+            ? Math.max(0.6, gis.sampleElevation(bm.lookBng[0], bm.lookBng[1])) + bm.lookBng[2]
+            : bm.lookBng[2];
+        const eyePos = bngToPlanetWorld(bm.eyeBng[0], bm.eyeBng[1], eyeAlt);
+        const lookPos = bngToPlanetWorld(bm.lookBng[0], bm.lookBng[1], lookAlt);
+        holdHomeEye = eyePos;
+        holdHomeTarget = lookPos;
+        camera.look(eyePos, lookPos);
+        return `Moved to ${bm.label}`;
+    };
+
     const length = Math.hypot(...PLACE);
     const at = (away: number): Vec3 => [PLACE[0] / length * away, PLACE[1] / length * away, PLACE[2] / length * away];
     const home = (): void => {
+        clearPersistedSession();
+        if (worldMode === 'caernarfon' && gis) {
+            const rawBm = options.get('bookmark');
+            const bmParam = (rawBm === 'seiont' ? 'walk_seiont' : rawBm) as CameraBookmark['id'] | null;
+            const defaultBm: CameraBookmark['id'] = bmParam && CAERNARFON_BOOKMARKS.some((b) => b.id === bmParam)
+                ? bmParam
+                : (activeEra === 'roman_200ad' ? 'walk_segontium' : 'walk_castle');
+            goToBookmark(defaultBm);
+            at_(ERA_CONFIG[activeEra].defaultHours);
+            return;
+        }
         const eye = at(RADIUS + 15000);
         camera.look(eye, [eye[0] + 30, eye[1] + 8, eye[2] + 20]);
         walk(true);
@@ -127,8 +220,216 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<Sta
         walker.forget();
         camera.look(at(RADIUS * 2.9), [0, 0, 0]);
     };
-    home();
-    // Paces the making of ground: see governor.ts. `mote.govern(false)` lets it rest, to see what it does.
+
+    const saved = (options.has('fresh') || options.has('bookmark') || options.has('era'))
+        ? null
+        : loadPersistedSession(worldMode);
+    if (saved) {
+        if (saved.era && worldMode === 'caernarfon') activeEra = saved.era;
+        camera.eye = [...saved.eye];
+        camera.heading = [...saved.heading];
+        camera.pitch = saved.pitch;
+        camera.speed = saved.speed;
+        camera.walking = saved.walking;
+        const r = Math.hypot(...camera.eye) || 1;
+        camera.up = [camera.eye[0] / r, camera.eye[1] / r, camera.eye[2] / r];
+        at_(saved.hours);
+        look.haze = saved.haze;
+        look.bounce = saved.bounce;
+        look.exposure = saved.exposure;
+        landing = false;
+    } else {
+        home();
+    }
+    if (worldMode === 'caernarfon') {
+        applyEraLook(activeEra);
+    }
+
+    let lastGroundAnchor: Vec3 = [...camera.eye];
+    const getGroundAnchor = (): Vec3 => {
+        if (worldMode === 'caernarfon' && gis) {
+            const bng = planetWorldToBng(camera.eye);
+            const elev = gis.sampleElevation(bng.easting, bng.northing);
+            lastGroundAnchor = bngToPlanetWorld(bng.easting, bng.northing, elev);
+            return lastGroundAnchor;
+        }
+        const r = Math.hypot(...camera.eye) || 1;
+        const up: Vec3 = [camera.eye[0] / r, camera.eye[1] / r, camera.eye[2] / r];
+        if (Number.isFinite(walker.clearance)) {
+            lastGroundAnchor = [
+                camera.eye[0] - up[0] * walker.clearance,
+                camera.eye[1] - up[1] * walker.clearance,
+                camera.eye[2] - up[2] * walker.clearance,
+            ];
+        }
+        return lastGroundAnchor;
+    };
+
+    let activeBuildSpawns = buildSpawns;
+    let spawnsSeeded = false;
+    const rawScenario = options.get('scenario') ?? 'pristine';
+    let activeScenario: ScenarioId = (['pristine', 'alpine-village', 'frontier-outpost', 'canyon-highway', 'alpine-lake'].includes(rawScenario)
+        ? rawScenario
+        : 'pristine') as ScenarioId;
+    let latestTopology: TopologyGrid | null = null;
+    let spawnToken = 0;
+
+    const makeSpawnContext = (): SpawnContext => {
+        const anchor = getGroundAnchor();
+        const r = Math.hypot(...anchor) || 1;
+        const view = camera.view();
+        return {
+            worldMode,
+            gis,
+            activeEra,
+            layers: { ...layers },
+            groundAnchor: anchor,
+            eye: [...camera.eye],
+            ahead: [...view.ahead],
+            up: [anchor[0] / r, anchor[1] / r, anchor[2] / r],
+            survey: renderer.survey,
+            activeScenario,
+            setTopologyGrid: (grid) => { latestTopology = grid; },
+            addAsyncProp: (prop) => renderer.props.addProp(prop),
+            aaaInstancedReady: Boolean(aaaSuite),
+        };
+    };
+
+    const syncAaaInstances = (): void => {
+        if (worldMode === 'caernarfon' && gis && aaaSuite) {
+            populateCaernarfonInstances(renderer.instanced, aaaSuite, gis, activeEra, layers);
+        }
+    };
+
+    const applySpawns = (): void => {
+        const token = ++spawnToken;
+        if (worldMode === 'caernarfon' && gis) {
+            activeLabels = getCaernarfonLabels(gis, activeEra);
+            syncAaaInstances();
+        }
+        void Promise.resolve(activeBuildSpawns(makeSpawnContext())).then((list) => {
+            if (token !== spawnToken) return;
+            renderer.props.setProps(list);
+            if (!latestTopology && worldMode === 'procedural') {
+                void surveyLocalPatch(renderer.survey, getGroundAnchor(), camera.view().ahead)
+                    .then((g) => { if (!latestTopology) latestTopology = g; })
+                    .catch(() => undefined);
+            }
+        }).catch((err: unknown) => {
+            showTrouble(`Spawn build failed: ${err instanceof Error ? err.message : String(err)}`);
+        });
+    };
+
+    let temporalUi: TemporalTwinUi | null = null;
+
+    const setEra = (era: HistoricalEra): string => {
+        activeEra = era;
+        if (worldMode === 'caernarfon') {
+            applyEraLook(era);
+            applySpawns();
+            spawnsSeeded = true;
+            temporalUi?.syncState();
+        }
+        return ERA_CONFIG[era].label;
+    };
+
+    const toggleLayer = (key: keyof GisLayerVisibility): boolean => {
+        layers[key] = !layers[key];
+        if (worldMode === 'caernarfon') {
+            applySpawns();
+            temporalUi?.syncState();
+        }
+        return layers[key];
+    };
+
+    if (worldMode === 'caernarfon' && gis) {
+        temporalUi = new TemporalTwinUi({
+            getEra: () => activeEra,
+            setEra,
+            getLayers: () => layers,
+            toggleLayer,
+            goToBookmark,
+            getLabels: () => activeLabels,
+        });
+        // Seed Caernarfon props immediately (exact 1m LiDAR + DEM coordinates are already loaded!)
+        applySpawns();
+        spawnsSeeded = true;
+        // Stream real Poly Haven glTF 2.0 hero ships/props + build GPU-instanced alpha-card oak trees & 3D grass scatter!
+        void loadCaernarfonAaaSuite(gpu, renderer.getPbr()).then((suite) => {
+            aaaSuite = suite;
+            applySpawns();
+        }).catch((err: unknown) => {
+            console.warn('[mote] AAA glTF/foliage suite load skipped:', err);
+        });
+    }
+
+    let groundSavedEye: Vec3 | null = null;
+    let groundSavedTarget: Vec3 | null = null;
+    let inOverlook = false;
+    const toggleOverlook = (): void => {
+        if (worldMode === 'caernarfon') {
+            goToBookmark('snowdonia');
+            return;
+        }
+        const v = camera.view();
+        if (inOverlook && groundSavedEye && groundSavedTarget) {
+            camera.look(groundSavedEye, groundSavedTarget);
+            inOverlook = false;
+            return;
+        }
+        const r = Math.hypot(...v.eye) || 1;
+        const up: Vec3 = [v.eye[0] / r, v.eye[1] / r, v.eye[2] / r];
+        const d = v.ahead[0] * up[0] + v.ahead[1] * up[1] + v.ahead[2] * up[2];
+        const fx = v.ahead[0] - up[0] * d, fy = v.ahead[1] - up[1] * d, fz = v.ahead[2] - up[2] * d;
+        const fl = Math.hypot(fx, fy, fz) || 1;
+        const fwd: Vec3 = [fx / fl, fy / fl, fz / fl];
+        groundSavedEye = [...v.eye];
+        groundSavedTarget = [v.eye[0] + v.ahead[0] * 100, v.eye[1] + v.ahead[1] * 100, v.eye[2] + v.ahead[2] * 100];
+        walk(false);
+        camera.look(
+            [v.eye[0] - fwd[0] * 26 + up[0] * 50, v.eye[1] - fwd[1] * 26 + up[1] * 50, v.eye[2] - fwd[2] * 26 + up[2] * 50],
+            [v.eye[0] + fwd[0] * 115 + up[0] * 2, v.eye[1] + fwd[1] * 115 + up[1] * 2, v.eye[2] + fwd[2] * 115 + up[2] * 2],
+        );
+        inOverlook = true;
+    };
+
+    const setScenario = async (id: ScenarioId): Promise<string> => {
+        activeScenario = id;
+        const token = ++spawnToken;
+        const res = await runScenario(id, renderer.survey, getGroundAnchor(), camera.view().ahead);
+        if (token !== spawnToken) return 'superseded';
+        if (res.grid) latestTopology = res.grid;
+        renderer.props.setProps(res.props);
+        spawnsSeeded = true;
+        return res.summary;
+    };
+
+    installTornusBridge({
+        worldMode,
+        gis,
+        camera,
+        renderer,
+        walker,
+        ground: scene,
+        getHours: () => day.hours,
+        getGroundAnchor,
+        getActiveEra: () => activeEra,
+        getLayers: () => ({ ...layers }),
+        getActiveScenario: () => activeScenario,
+        getTopologyGrid: () => latestTopology,
+        errors: gpu.errors,
+    });
+
+    if (import.meta.hot) {
+        import.meta.hot.accept('./world/spawns.ts', (mod) => {
+            if (mod && typeof mod.buildSpawns === 'function') {
+                activeBuildSpawns = mod.buildSpawns;
+                applySpawns();
+                spawnsSeeded = true;
+            }
+        });
+    }
+
     const governor = new Governor(MOST_FAMILIES);
     let governed = true;
     renderer.timer.onWhole = (ms) => {
@@ -140,9 +441,28 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<Sta
     let lastMade = 0;
     let lastAt = performance.now();
     let worst = 0;
+
+    const sceneControls: Control[] = worldMode === 'caernarfon'
+        ? [
+            { label: '200 AD · Roman Segontium', key: '1', state: () => activeEra === 'roman_200ad', act: () => { setEra('roman_200ad'); } },
+            { label: '1315 AD · Edwardian Caernarfon', key: '2', state: () => activeEra === 'medieval_1315ad', act: () => { setEra('medieval_1315ad'); } },
+            { label: '1890 · Victorian Slate Port', key: '3', state: () => activeEra === 'victorian_1890', act: () => { setEra('victorian_1890'); } },
+            { label: '2026 · Modern (Satellite + OSM)', key: '4', state: () => activeEra === 'modern_2026', act: () => { setEra('modern_2026'); } },
+            { label: 'Snowdonia Overlook', key: 'E', act: () => { goToBookmark('snowdonia'); } },
+        ]
+        : [
+            { label: 'Alpine Village', key: '1', state: () => activeScenario === 'alpine-village', act: () => { void setScenario('alpine-village'); } },
+            { label: 'Frontier Outpost', key: '2', state: () => activeScenario === 'frontier-outpost', act: () => { void setScenario('frontier-outpost'); } },
+            { label: 'Canyon Highway', key: '3', state: () => activeScenario === 'canyon-highway', act: () => { void setScenario('canyon-highway'); } },
+            { label: 'Alpine Lake', key: '4', state: () => activeScenario === 'alpine-lake', act: () => { void setScenario('alpine-lake'); } },
+            { label: 'Clear Scenario', key: '0', state: () => activeScenario === 'pristine', act: () => { void setScenario('pristine'); } },
+            { label: 'Aerial Overlook', key: 'E', state: () => inOverlook, act: toggleOverlook },
+        ];
+
     return {
         slides: [{ label: 'Time of day', least: 0, most: 24, step: 0.02, value: () => day.hours, said: () => day.clock, set: at_ }],
         controls: [
+            ...sceneControls,
             { label: 'Let the day run', key: 'T', state: () => day.running, act: () => { day.running = !day.running; } },
             { label: 'Shadows', key: 'X', state: () => look.shadows, act: () => { look.shadows = !look.shadows; } },
             { label: 'Magenta sky', key: 'M', state: () => look.magenta, act: () => { look.magenta = !look.magenta; } },
@@ -154,11 +474,51 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<Sta
             { label: 'Go to orbit', key: 'O', act: orbit },
         ],
         levers: {
+            worldMode,
+            gis,
+            era: (next?: HistoricalEra) => (next ? setEra(next) : activeEra),
+            bookmark: (id?: CameraBookmark['id'] | 'seiont') => (id ? goToBookmark(id) : CAERNARFON_BOOKMARKS.map((b) => b.id)),
+            flyBng: (eye: readonly [number, number, number], lookAt: readonly [number, number, number], walking = false) => {
+                initialHold = false;
+                camera.walking = walking;
+                const eAlt = walking && gis ? gis.sampleElevation(eye[0], eye[1]) + eye[2] : eye[2];
+                const lAlt = walking && gis ? gis.sampleElevation(lookAt[0], lookAt[1]) + lookAt[2] : lookAt[2];
+                camera.look(bngToPlanetWorld(eye[0], eye[1], eAlt), bngToPlanetWorld(lookAt[0], lookAt[1], lAlt));
+                walker.forget();
+            },
+            orbit,
+            layers: (patch?: Partial<GisLayerVisibility>) => {
+                if (patch) {
+                    Object.assign(layers, patch);
+                    applySpawns();
+                    temporalUi?.syncState();
+                }
+                return { ...layers };
+            },
+            bng: () => planetWorldToBng(camera.eye),
             time: (hours?: number) => { if (hours !== undefined) at_(hours); return day.hours; },
             ground: scene, walker, governor,
+            props: renderer.props,
+            survey: renderer.survey,
+            groundAnchor: getGroundAnchor,
+            scenario: (id?: ScenarioId) => (id ? setScenario(id) : activeScenario),
+            surveyHere: async () => {
+                latestTopology = await surveyLocalPatch(renderer.survey, getGroundAnchor(), camera.view().ahead);
+                return latestTopology.summarizeForTornus();
+            },
+            spawnDemo: () => {
+                const list = buildOutpostDemo(getGroundAnchor(), camera.view().ahead);
+                renderer.props.setProps(list);
+                spawnsSeeded = true;
+                return `${list.length} demo props spawned ahead of camera`;
+            },
+            clearSpawns: () => {
+                activeScenario = 'pristine';
+                renderer.props.clear();
+                return 'cleared all spawned props';
+            },
             govern: (on?: boolean) => { governed = on ?? governed; return governed; },
             making: (ms?: number) => { if (ms !== undefined && ms >= 0) governor.seenMs = ms; return governor.seenMs; },
-            // A new size of store means a new store: the page starts again with it.
             room: (times?: number) => {
                 if (times !== undefined && times > 0 && times !== share) {
                     const address = new URL(location.href);
@@ -172,7 +532,14 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<Sta
         settled,
         step: (seconds, gap) => {
             governor.tick(gap * 1000);
-            walker.step(camera, renderer, seconds);
+            if (initialHold) {
+                // Hold exact Caernarfon starting bookmark until coarse root bricks refine past level 6 so walker never ejects eye on frame 1.
+                if (holdHomeEye && holdHomeTarget) camera.look(holdHomeEye, holdHomeTarget);
+                walker.forget();
+                if (settled() >= 1) initialHold = false;
+            } else {
+                walker.step(camera, renderer, seconds);
+            }
             if (landing && walker.clearance < 3) {
                 const r = Math.hypot(...camera.eye);
                 still = Math.abs(r - height) < 0.01 ? still + seconds : 0;
@@ -180,7 +547,12 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<Sta
                 stood += seconds;
                 if (stood > STAND || (still > 1 && settled() === 1)) walk(false);
             }
+            if (!spawnsSeeded && !landing && Number.isFinite(walker.clearance)) {
+                applySpawns();
+                spawnsSeeded = true;
+            }
             if (day.running) { day.step(seconds); look.sun = day.sun; }
+            temporalUi?.update(camera.view(), getGroundAnchor());
             worst = Math.max(worst, renderer.drawn.worst);
         },
         rows: (panel) => {
@@ -190,7 +562,15 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<Sta
             const rate = (stats.made - lastMade) / Math.max(1, now - lastAt) * 1000;
             lastMade = stats.made;
             lastAt = now;
-            panel.row('Splats drawn', millions(drawn.splats), true);
+            if (worldMode === 'caernarfon') {
+                const b = planetWorldToBng(camera.eye);
+                panel.row('BNG (EPSG:27700)', b.gridRef, true);
+                panel.row('Active era', activeEra === 'roman_200ad' ? '200 AD Roman'
+                    : activeEra === 'medieval_1315ad' ? '1315 AD Medieval'
+                        : activeEra === 'victorian_1890' ? '1890 Victorian'
+                            : '2026 Modern');
+            }
+            panel.row('Splats drawn', millions(drawn.splats), worldMode !== 'caernarfon');
             panel.row('Bricks drawn', count(drawn.pages));
             panel.row('Store in use', `${(100 * stats.full).toFixed(0)} % of ${(scene.bytes / 2 ** 30).toFixed(1)} GB`);
             panel.row('Families made a second', count(Math.round(rate)));
@@ -229,8 +609,6 @@ async function start(loading: Loading): Promise<void> {
     const stage = await (options.get('scene') === 'marbles' ? marbles : ground)(gpu, renderer, camera);
     loading.begin('ground');
 
-    // Every pixel of the window is drawn unless fewer lines are asked for: the owner times the real 4K picture, and a
-    // picture drawn smaller and stretched hid what 4K costs. 0 means the window's own lines.
     let lines = options.has('height') ? Math.round(number('height', 0)) : 0;
     const fit = (): void => {
         const ratio = window.devicePixelRatio || 1;
@@ -294,19 +672,19 @@ async function start(loading: Loading): Promise<void> {
         last = now;
         camera.step(seconds);
         stage.step(seconds, gap);
-        renderer.watch = panel.visible;
+        renderer.watch = !started || panel.visible;
         renderer.frame(camera.view(), context.getCurrentTexture().createView());
 
         frames++;
         if (!started) {
-            // Readbacks come a few frames late and may go back a little as finer bricks are asked for: show the best yet.
             settled = Math.max(settled, stage.settled());
             loading.share(settled);
             loading.detail('ground', `${Math.floor(100 * settled)} %`);
             if (settled >= 1 || now - began > LONGEST_START) {
                 started = true;
                 void loading.finish().then(() => {
-                    panel.show();
+                    // Start collapsed to the sleek circular mote mark in Caernarfon mode for an unobstructed panorama (press H or click mark to open).
+                    panel.show(stage.levers.worldMode !== 'caernarfon');
                     document.documentElement.dataset.ready = 'true';
                 });
             }
@@ -318,7 +696,7 @@ async function start(loading: Loading): Promise<void> {
                 panel.row('Drawn inside', `${renderer.width} x ${renderer.height}`);
                 panel.row('Shown at', `${canvas.width} x ${canvas.height}`);
                 stage.rows(panel);
-                const names = ['choose', 'build', 'charts', 'air', 'cut', 'hull', 'splat', 'wide', 'shade', 'filter', 'upscale', 'present'];
+                const names = ['choose', 'build', 'charts', 'air', 'cut', 'hull', 'splat', 'wide', 'shade', 'filter', 'props', 'upscale', 'present'];
                 names.forEach((name, i) => {
                     const t = renderer.timer.mean.get(name);
                     if (t !== undefined) panel.row(name[0]!.toUpperCase() + name.slice(1), `${t.toFixed(2)} ms`, i === 0);

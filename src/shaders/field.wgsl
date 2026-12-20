@@ -31,6 +31,51 @@ fn corner_of(at: vec3i, level: u32) -> vec3i { return at << vec3u(ROOT_BITS - le
 struct Spot { at : vec3i, rest : vec3f }        // steps, and metres beyond
 fn metres(s: Spot) -> vec3f { return vec3f(s.at) * STEP + s.rest; }     // good to half a metre
 
+// Project a planetary Spot onto the Caernarfon EPSG:27700 DEM patch UV (0..1) and border feather weight (0..1).
+fn dem_uv_spot(f: Frame, s: Spot) -> vec3f {
+    if (f.dem_mode < 0.5) { return vec3f(0.0); }
+    let far = vec3f(s.at) - vec3f(f.dem_origin_at);
+    if (any(abs(far) > vec3f(1.0e8))) { return vec3f(0.0); }
+    let rel = vec3f(s.at - f.dem_origin_at) * STEP + (s.rest - f.dem_origin_rest);
+    let e = dot(rel, f.dem_east);
+    let n = dot(rel, f.dem_north);
+    let half_ = max(f.dem_half, 1.0);
+    let u = e / (2.0 * half_) + 0.5;
+    let v = 0.5 - n / (2.0 * half_);
+    let border = max(abs(u - 0.5), abs(v - 0.5));
+    let w = 1.0 - smoothstep(0.44, 0.50, border);
+    return vec3f(clamp(u, 0.0, 1.0), clamp(v, 0.0, 1.0), w);
+}
+
+// Wider outer skirt weight (0..1) extending ~40 km around Caernarfon so procedural Himalayan mountains
+// never form a giant snowy cliff wall right behind real Eryri / Snowdonia (1,045 m ODN).
+fn dem_outer_weight(f: Frame, s: Spot) -> f32 {
+    if (f.dem_mode < 0.5) { return 0.0; }
+    let far = vec3f(s.at) - vec3f(f.dem_origin_at);
+    if (any(abs(far) > vec3f(2.5e8))) { return 0.0; }
+    let rel = vec3f(s.at - f.dem_origin_at) * STEP + (s.rest - f.dem_origin_rest);
+    let e = dot(rel, f.dem_east);
+    let n = dot(rel, f.dem_north);
+    let half_ = max(f.dem_half, 1.0);
+    let border = max(abs(e), abs(n)) / (2.0 * half_);
+    return 1.0 - smoothstep(0.50, 1.85, border);
+}
+
+// Project a planetary Spot onto the nested 1.0 m/px Welsh Government LiDAR DTM UV (0..1) and smooth edge weight.
+fn lidar_uv_spot(f: Frame, s: Spot) -> vec3f {
+    if (f.dem_mode < 0.5 || f.lidar_size_m < 1.0) { return vec3f(0.0); }
+    let far = vec3f(s.at) - vec3f(f.dem_origin_at);
+    if (any(abs(far) > vec3f(1.0e8))) { return vec3f(0.0); }
+    let rel = vec3f(s.at - f.dem_origin_at) * STEP + (s.rest - f.dem_origin_rest);
+    let e = dot(rel, f.dem_east);
+    let n = dot(rel, f.dem_north);
+    let u = (e - f.lidar_min_m.x) / f.lidar_size_m;
+    let v = 1.0 - (n - f.lidar_min_m.y) / f.lidar_size_m;
+    let border = max(abs(u - 0.5), abs(v - 0.5));
+    let w = 1.0 - smoothstep(0.45, 0.50, border);
+    return vec3f(clamp(u, 0.0, 1.0), clamp(v, 0.0, 1.0), w);
+}
+
 // How high above the round world's surface, good to a millimetre: |p| - R = (|p|^2 - R^2) / (|p| + R), with
 // the squares taken in whole numbers of 1/16 m, in two halves of 14 bits.
 const R_WHOLE = 101936000;      // RADIUS * 16

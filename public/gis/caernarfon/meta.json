@@ -1,0 +1,104 @@
+{
+  "name": "Caernarfon, Segontium & Eryri (Snowdonia) Real-Terrain Patch",
+  "crs": "EPSG:27700",
+  "gridSize": 2048,
+  "centerEasting": 252000,
+  "centerNorthing": 364000,
+  "halfSizeM": 32000,
+  "pixelSizeM": 31.25,
+  "bngBounds": {
+    "minEasting": 220000,
+    "maxEasting": 284000,
+    "minNorthing": 332000,
+    "maxNorthing": 396000
+  },
+  "wgsBounds": {
+    "minLat": 52.855319731338504,
+    "maxLat": 53.447954155726464,
+    "minLon": -4.710818510797226,
+    "maxLon": -3.72490364813604
+  },
+  "elevationRangeM": {
+    "minRaw": -173.21,
+    "minBathymetry": -173.21,
+    "max": 1048.25
+  },
+  "sources": {
+    "elevation": "AWS Mapzen Terrarium z13 DEM (72 tiles, bilinearly reprojected to EPSG:27700)",
+    "vectors": "OpenStreetMap API v0.6 (4210 core + 1676 Seiont valley ways)"
+  },
+  "landmarks": {
+    "caernarfonCastle": {
+      "name": "Caernarfon Castle (Eagle & King’s Gate)",
+      "bng": "SH 4779 6267",
+      "easting": 247789,
+      "northing": 362666,
+      "elevM": 10.06
+    },
+    "segontiumFort": {
+      "name": "Segontium Roman Auxiliary Fort",
+      "bng": "SH 4852 6240",
+      "easting": 248521,
+      "northing": 362398,
+      "elevM": 43.03
+    },
+    "seiontCrossing": {
+      "name": "River Seiont Historic Crossing & Estuary",
+      "bng": "SH 4796 6245",
+      "easting": 247960,
+      "northing": 362450,
+      "elevM": -2.26
+    },
+    "slateQuay": {
+      "name": "Victorian Slate Quay (Cei Llechi, North Bank)",
+      "bng": "SH 4780 6261",
+      "easting": 247800,
+      "northing": 362605,
+      "elevM": 9.24
+    },
+    "aberSwingBridge": {
+      "name": "Pont yr Aber (Aber Swing Bridge)",
+      "bng": "SH 4766 6263",
+      "easting": 247658,
+      "northing": 362632,
+      "elevM": 11.07
+    },
+    "victoriaDock": {
+      "name": "Victoria Dock (1870 Slate Basin & Marina)",
+      "bng": "SH 4778 6305",
+      "easting": 247780,
+      "northing": 363050,
+      "elevM": 3.2
+    },
+    "walledTownCentre": {
+      "name": "Caernarfon Walled Town (Stryd Fawr / High St)",
+      "bng": "SH 4780 6282",
+      "easting": 247805,
+      "northing": 362825,
+      "elevM": 12.57
+    },
+    "segontiumVicus": {
+      "name": "Roman Vicus & Mithraeum Terrace",
+      "bng": "SH 4844 6260",
+      "easting": 248440,
+      "northing": 362600,
+      "elevM": 34.74
+    },
+    "dinorwigQuarry": {
+      "name": "Dinorwig Slate Quarry (Llanberis)",
+      "bng": "SH 5920 6040",
+      "easting": 259200,
+      "northing": 360400,
+      "elevM": 278.46
+    },
+    "yrWyddfaSnowdon": {
+      "name": "Yr Wyddfa / Snowdon Summit (1,085 m ODN)",
+      "bng": "SH 6098 5437",
+      "easting": 260980,
+      "northing": 354370,
+      "elevM": 1023.3
+    }
+  },
+  "osmBuildingCount": 320,
+  "generatedAt": "2026-12-20T04:11:28.698Z"
+}

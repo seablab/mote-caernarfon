@@ -44,6 +44,21 @@ struct Frame {
     bounce  : f32,      // light thrown back by the ground, times what is true
     shift   : vec2f,    // the picture is moved by under a pixel each frame, for the upscaler: pixels
     chunks  : u32,      // the scene's chunks of 64 splats: where the second part of a shared store begins
+    dem_mode : f32,     // 0 = stock procedural planet, 1 = real-world Caernarfon EPSG:27700 DEM patch
+    dem_origin_at : vec3i,      // DEM patch centre on planet surface (alt=0), in steps of 1/256 m
+    dem_half : f32,             // half-width of DEM patch, metres
+    dem_origin_rest : vec3f,    // sub-step rest of DEM patch centre, metres
+    era_forest : f32,           // 0..1 live era woodland cover weight
+    dem_east : vec3f,           // unit vector along BNG +Easting on planet sphere
+    era_pasture : f32,          // 0..1 live era cleared agricultural pasture weight
+    dem_north : vec3f,          // unit vector along BNG +Northing on planet sphere
+    era_urban : f32,            // 0..1 live era urban town & road footprint weight
+    dem_up : vec3f,             // unit vector along DEM patch zenith
+    era_industrial : f32,       // 0..1 live era industrial slate quay & Dinorwig quarry scar weight
+    lidar_min_m : vec2f,        // SW corner of nested 1m Wales LiDAR patch relative to DEM centre, metres
+    lidar_size_m : f32,         // side length of 1m LiDAR square (2048 m), 0 if disabled
+    era_ortho : f32,
+    earth_trig : vec4f,         // (sinLat0, cosLat0, sinLon0, cosLon0) anchoring Whole-Planet Earth to dem_up
 }
 
 // Where the view's axis meets the picture, in pixels from its corner: the middle, moved by this frame's shift
@@ -93,6 +108,57 @@ struct Page {
 fn from_eye(f: Frame, at: vec3i) -> vec3f {
     let far = vec3f(at) - vec3f(f.eye_at);
     return select(vec3f(at - f.eye_at), far, abs(far) > vec3f(1.0e9)) * f.unit - f.eye_rest;
+}
+
+// Project an eye-relative position onto the real-world DEM patch UV (0..1) and smooth border blend weight (0..1).
+fn dem_uv_rel(f: Frame, rel_from_eye: vec3f) -> vec3f {
+    if (f.dem_mode < 0.5) { return vec3f(0.0); }
+    let dem_from_eye = from_eye(f, f.dem_origin_at) + f.dem_origin_rest;
+    let rel = rel_from_eye - dem_from_eye;
+    let e = dot(rel, f.dem_east);
+    let n = dot(rel, f.dem_north);
+    let half_ = max(f.dem_half, 1.0);
+    let u = e / (2.0 * half_) + 0.5;
+    let v = 0.5 - n / (2.0 * half_);
+    let border = max(abs(u - 0.5), abs(v - 0.5));
+    let w = 1.0 - smoothstep(0.45, 0.50, border);
+    return vec3f(clamp(u, 0.0, 1.0), clamp(v, 0.0, 1.0), w);
+}
+
+// Project an eye-relative position onto the nested 1.0 m LiDAR / high-res core ortho UV (0..1) and edge feather weight (0..1).
+fn lidar_uv_rel(f: Frame, rel_from_eye: vec3f) -> vec3f {
+    if (f.dem_mode < 0.5 || f.lidar_size_m < 1.0) { return vec3f(0.0); }
+    let dem_from_eye = from_eye(f, f.dem_origin_at) + f.dem_origin_rest;
+    let rel = rel_from_eye - dem_from_eye;
+    let e = dot(rel, f.dem_east);
+    let n = dot(rel, f.dem_north);
+    let u = (e - f.lidar_min_m.x) / f.lidar_size_m;
+    let v = 1.0 - (n - f.lidar_min_m.y) / f.lidar_size_m;
+    let border = max(abs(u - 0.5), abs(v - 0.5));
+    let w = 1.0 - smoothstep(0.45, 0.50, border);
+    return vec3f(clamp(u, 0.0, 1.0), clamp(v, 0.0, 1.0), w);
+}
+
+// Project any unit radial direction on mote's sphere onto Whole-Planet Earth equirectangular UV (0..1):
+// u = (lon + 180) / 360, v = (90 - lat) / 180, rotated so (lat0, lon0) sits cleanly at dem_up!
+fn earth_equirect_uv(f: Frame, dir_unit: vec3f) -> vec2f {
+    let x = dot(dir_unit, f.dem_east);
+    let y = dot(dir_unit, f.dem_north);
+    let z = dot(dir_unit, f.dem_up);
+    let sLat = f.earth_trig.x;
+    let cLat = f.earth_trig.y;
+    let sLon = f.earth_trig.z;
+    let cLon = f.earth_trig.w;
+    // Standard Earth ECEF local ENU basis at (lat0, lon0)
+    let up_e    = vec3f(cLat * cLon, cLat * sLon, sLat);
+    let east_e  = vec3f(-sLon, cLon, 0.0);
+    let north_e = vec3f(-sLat * cLon, -sLat * sLon, cLat);
+    let p_e = x * east_e + y * north_e + z * up_e;
+    let lat = asin(clamp(p_e.z, -1.0, 1.0));
+    let lon = atan2(p_e.y, p_e.x);
+    let u = fract(lon / 6.28318530718 + 0.5);
+    let v = clamp(0.5 - lat / 3.14159265359, 0.0005, 0.9995);
+    return vec2f(u, v);
 }
 
 fn in_view(f: Frame, rel: vec3f, reach: f32) -> bool {

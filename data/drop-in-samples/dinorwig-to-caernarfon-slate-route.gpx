@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Caernarfon Temporal Twin GIS Sample" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <name>Dinorwig &amp; Seiont Valley Narrow-Gauge Slate Corridor to Caernarfon Slate Quay</name>
+    <desc>Historical 1890 narrow-gauge Welsh slate haulage route descending the River Seiont corridor into Caernarfon Slate Quay (SH 4774 6252). Drop into Tornus SPxF HUD and ask Tornus to stream &amp; animate a quarry steam train along it on demand.</desc>
+  </metadata>
+  <wpt lat="53.1332" lon="-4.2562">
+    <ele>24.0</ele>
+    <name>Seiont Valley Slate Siding</name>
+    <desc>Upper river-gorge approach from Dinorwig &amp; Nantlle quarry branches</desc>
+  </wpt>
+  <wpt lat="53.1369" lon="-4.2738">
+    <ele>6.2</ele>
+    <name>Seiont Viaduct Crossing</name>
+    <desc>Narrow-gauge river crossing beneath Segontium hill</desc>
+  </wpt>
+  <wpt lat="53.1382" lon="-4.2775">
+    <ele>3.5</ele>
+    <name>Caernarfon Slate Quay Berth</name>
+    <desc>Victorian slate shipping wharf opposite Caernarfon Castle (SH 4774 6252)</desc>
+  </wpt>
+  <trk>
+    <name>Caernarfon Slate Quay Narrow-Gauge Line</name>
+    <trkseg>
+      <trkpt lat="53.1328" lon="-4.2548"><ele>26.0</ele></trkpt>
+      <trkpt lat="53.1336" lon="-4.2598"><ele>19.5</ele></trkpt>
+      <trkpt lat="53.1345" lon="-4.2646"><ele>14.2</ele></trkpt>
+      <trkpt lat="53.1355" lon="-4.2688"><ele>9.8</ele></trkpt>
+      <trkpt lat="53.1366" lon="-4.2722"><ele>6.5</ele></trkpt>
+      <trkpt lat="53.1373" lon="-4.2746"><ele>4.2</ele></trkpt>
+      <trkpt lat="53.1379" lon="-4.2764"><ele>3.4</ele></trkpt>
+      <trkpt lat="53.1384" lon="-4.2782"><ele>3.2</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

@@ -12,6 +12,8 @@
 @group(0) @binding(6) var<storage, read_write> nodes : array<Node>;
 @group(0) @binding(7) var<storage, read_write> control : Control;
 @group(0) @binding(8) var<uniform> F : Frame;
+@group(0) @binding(9) var gis_mask : texture_2d<f32>;
+@group(0) @binding(10) var gis_sampler : sampler;
 
 const POINTS = 17u;
 const MOST   = 512u;
@@ -211,7 +213,26 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) l:
         let end = with_stones(list, sample(base, p), p, job.level);
         let n = normalize(end.field.xyz + vec3f(0.0, 1e-5, 0.0));
         let spot = Spot(corner, p * h);
-        let place_ = place_at(spot, h, land_between(spot, p, job.level), select(end.field.w * h, 0.0, end.on >= 0));
+        var place_ = place_at(spot, h, land_between(spot, p, job.level), select(end.field.w * h, 0.0, end.on >= 0));
+        if (F.dem_mode > 0.5) {
+            let duv = dem_uv_spot(F, spot);
+            let outer_w = dem_outer_weight(F, spot);
+            // Temperate North Wales / Irish Sea world: never put white Alpine snow caps on 400-1050 m Eryri/Snowdonia hills!
+            place_.snow = 0.0;
+            place_.sand *= 0.12;
+            if (outer_w > 0.001) {
+                place_.sand *= (1.0 - outer_w);
+                place_.rust = mix(place_.rust, vec2f(-0.34), outer_w * 0.72);
+            }
+            if (duv.z > 0.001) {
+                let gis = textureSampleLevel(gis_mask, gis_sampler, duv.xy, 0.0);
+                let high_m = altitude(spot) - select(end.field.w * h, 0.0, end.on >= 0);
+                place_.alpine = mix(place_.alpine, smoothstep(380.0, 820.0, high_m), duv.z);
+                // Preserve rich natural rock/soil/moss variation instead of forcing flat single-material uniformity!
+                let base_rock = clamp(place_.rock.x * 0.50 + 0.10 + gis.b * 0.72 + smoothstep(280.0, 760.0, high_m) * 0.52 - gis.g * 0.14, 0.06, 0.96);
+                place_.rock = mix(place_.rock, vec2f(base_rock), duv.z * 0.78);
+            }
+        }
         let bare = bare_of(place_, spot, job.level);
         let own = skin(list, place_, 0u, bare.x, p, n, job.level, end.on);
         var packed = vec2u(pack_normal(n, own.rough), pack_colour(own.colour));

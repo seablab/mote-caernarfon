@@ -1,0 +1,217 @@
+{
+  "type": "FeatureCollection",
+  "name": "caernarfon_landmarks_bng",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:EPSG::27700"
+    }
+  },
+  "metadata": {
+    "projectedCrs": "EPSG:27700 (OSGB 1936 / British National Grid)",
+    "geographicCrs": "EPSG:4326 (WGS84, stored in properties.wgs84Centroid)",
+    "generatedBy": "mote/scripts/fetch-caernarfon-gis.ts"
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "caernarfonCastle",
+        "name": "Caernarfon Castle (Eagle & King’s Gate)",
+        "bngRef": "SH 4779 6267",
+        "elevationMetersODN": 10.06,
+        "wgs84Centroid": [
+          -4.27696,
+          53.13934
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          247789,
+          362666
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "segontiumFort",
+        "name": "Segontium Roman Auxiliary Fort",
+        "bngRef": "SH 4852 6240",
+        "elevationMetersODN": 43.03,
+        "wgs84Centroid": [
+          -4.2659,
+          53.13714
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          248521,
+          362398
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "seiontCrossing",
+        "name": "River Seiont Historic Crossing & Estuary",
+        "bngRef": "SH 4796 6245",
+        "elevationMetersODN": -2.26,
+        "wgs84Centroid": [
+          -4.2743,
+          53.13745
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          247960,
+          362450
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "slateQuay",
+        "name": "Victorian Slate Quay (Cei Llechi, North Bank)",
+        "bngRef": "SH 4780 6261",
+        "elevationMetersODN": 9.24,
+        "wgs84Centroid": [
+          -4.27676,
+          53.1388
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          247800,
+          362605
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "aberSwingBridge",
+        "name": "Pont yr Aber (Aber Swing Bridge)",
+        "bngRef": "SH 4766 6263",
+        "elevationMetersODN": 11.07,
+        "wgs84Centroid": [
+          -4.2789,
+          53.139
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          247658,
+          362632
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "victoriaDock",
+        "name": "Victoria Dock (1870 Slate Basin & Marina)",
+        "bngRef": "SH 4778 6305",
+        "elevationMetersODN": 3.2,
+        "wgs84Centroid": [
+          -4.27727,
+          53.14279
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          247780,
+          363050
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "walledTownCentre",
+        "name": "Caernarfon Walled Town (Stryd Fawr / High St)",
+        "bngRef": "SH 4780 6282",
+        "elevationMetersODN": 12.57,
+        "wgs84Centroid": [
+          -4.27679,
+          53.14078
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          247805,
+          362825
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "segontiumVicus",
+        "name": "Roman Vicus & Mithraeum Terrace",
+        "bngRef": "SH 4844 6260",
+        "elevationMetersODN": 34.74,
+        "wgs84Centroid": [
+          -4.2672,
+          53.13894
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          248440,
+          362600
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "dinorwigQuarry",
+        "name": "Dinorwig Slate Quarry (Llanberis)",
+        "bngRef": "SH 5920 6040",
+        "elevationMetersODN": 278.46,
+        "wgs84Centroid": [
+          -4.1055,
+          53.12213
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          259200,
+          360400
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "yrWyddfaSnowdon",
+        "name": "Yr Wyddfa / Snowdon Summit (1,085 m ODN)",
+        "bngRef": "SH 6098 5437",
+        "elevationMetersODN": 1023.3,
+        "wgs84Centroid": [
+          -4.07631,
+          53.06843
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          260980,
+          354370
+        ]
+      }
+    }
+  ]
+}

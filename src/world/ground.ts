@@ -2,6 +2,7 @@
  * WHY: the ground as a scene. It owns the stores on the card and the order in which the card chooses,
  * makes and lets go of bricks. The processor takes no part in the choice: it only starts the passes.
  */
+import { createEmptyGisResources, type GisGpuResources } from '../gis/terrainData.ts';
 import { NoGpu, type Gpu } from '../gpu/device.ts';
 import { structLayout } from '../gpu/layout.ts';
 import { COMMON, bind, computeProgram, shaderText } from '../gpu/programs.ts';
@@ -58,7 +59,9 @@ export interface Ground extends Scene {
     readonly room: Room;
 }
 
-export async function buildGround(gpu: Gpu, room: Room = roomOf(ROOM_SHARE)): Promise<Ground> {
+export async function buildGround(gpu: Gpu, room: Room = roomOf(ROOM_SHARE), gisInput?: GisGpuResources): Promise<Ground> {
+    const ownedGis = gisInput ? null : createEmptyGisResources(gpu);
+    const gis = gisInput ?? ownedGis!;
     const { device } = gpu;
     const { families, fields, chunks } = room;
     const nodeCount = families * 8;
@@ -135,11 +138,11 @@ export async function buildGround(gpu: Gpu, room: Room = roomOf(ROOM_SHARE)): Pr
                     entries: [desk.uniform, b.nodes, b.plans, b.control, b.pages, b.table, b.lists, b.skyline, desk.sight]
                         .map((buffer, binding) => ({ binding, resource: { buffer } })),
                 }),
-                gather: bind(gpu, gather, b.lists, b.nodes, b.field, desk.uniform),
-                gatherSplits: bind(gpu, gatherSplits, b.lists, b.nodes, b.field, desk.uniform),
-                splits: bind(gpu, refineSplits, b.lists, b.field),
-                kids: bind(gpu, refine, b.lists, b.field),
-                emit: bind(gpu, emit, b.lists, b.field, b.pages, b.place, b.look, b.table, b.nodes, b.control, desk.uniform),
+                gather: bind(gpu, gather, b.lists, b.nodes, b.field, desk.uniform, gis.maskView, gis.sampler),
+                gatherSplits: bind(gpu, gatherSplits, b.lists, b.nodes, b.field, desk.uniform, gis.maskView, gis.sampler),
+                splits: bind(gpu, refineSplits, b.lists, b.field, desk.uniform, gis.demView, gis.maskView, gis.sampler, gis.lidarView, gis.earthDemView),
+                kids: bind(gpu, refine, b.lists, b.field, desk.uniform, gis.demView, gis.maskView, gis.sampler, gis.lidarView, gis.earthDemView),
+                emit: bind(gpu, emit, b.lists, b.field, b.pages, b.place, b.look, b.table, b.nodes, b.control, desk.uniform, gis.maskView, gis.sampler),
             };
             return {
                 program: show,
@@ -212,7 +215,10 @@ export async function buildGround(gpu: Gpu, room: Room = roomOf(ROOM_SHARE)): Pr
                 };
             }, () => undefined);
         },
-        destroy() { for (const buffer of [...Object.values(b), lowest, ...returns.map((r) => r.buffer)]) buffer.destroy(); },
+        destroy() {
+            ownedGis?.destroy();
+            for (const buffer of [...Object.values(b), lowest, ...returns.map((r) => r.buffer)]) buffer.destroy();
+        },
     };
     if (ROOT_COUNT > nodeCount) throw new Error('room for too few bricks');
     return ground;

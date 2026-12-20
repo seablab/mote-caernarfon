@@ -1,0 +1,6530 @@
+{
+  "type": "FeatureCollection",
+  "name": "caernarfon_roads_railways_bng",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:EPSG::27700"
+    }
+  },
+  "metadata": {
+    "projectedCrs": "EPSG:27700 (OSGB 1936 / British National Grid)",
+    "geographicCrs": "EPSG:4326 (WGS84, stored in properties.wgs84Centroid)",
+    "generatedBy": "mote/scripts/fetch-caernarfon-gis.ts"
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 4632560,
+        "name": "primary",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4823 6335",
+        "wgs84Centroid": [
+          -4.27062,
+          53.14566
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248237.8,
+            363333.6
+          ],
+          [
+            248235.9,
+            363335.5
+          ],
+          [
+            248234.3,
+            363337.7
+          ],
+          [
+            248233.1,
+            363340.3
+          ],
+          [
+            248232.4,
+            363343.2
+          ],
+          [
+            248232.2,
+            363346.8
+          ],
+          [
+            248232.7,
+            363349.4
+          ],
+          [
+            248233.6,
+            363352
+          ],
+          [
+            248235.2,
+            363354.8
+          ],
+          [
+            248237,
+            363356.8
+          ],
+          [
+            248239.2,
+            363358.5
+          ],
+          [
+            248242.4,
+            363360.1
+          ],
+          [
+            248246.6,
+            363361
+          ],
+          [
+            248249.3,
+            363361
+          ],
+          [
+            248252,
+            363360.5
+          ],
+          [
+            248254.9,
+            363359.3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 24152756,
+        "name": "Stryd y Jêl",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4774 6275",
+        "wgs84Centroid": [
+          -4.27766,
+          53.14016
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247755.1,
+            362700.4
+          ],
+          [
+            247754.3,
+            362703.1
+          ],
+          [
+            247745,
+            362735.1
+          ],
+          [
+            247745,
+            362757.9
+          ],
+          [
+            247745.2,
+            362764.6
+          ],
+          [
+            247745.4,
+            362769.8
+          ],
+          [
+            247746,
+            362776.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 24152757,
+        "name": "Stryd y Jêl",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4774 6277",
+        "wgs84Centroid": [
+          -4.27765,
+          53.14033
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247749.9,
+            362818.3
+          ],
+          [
+            247746,
+            362776.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 24162425,
+        "name": "Stryd yr Eglwys",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4777 6296",
+        "wgs84Centroid": [
+          -4.2773,
+          53.14199
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247776.9,
+            362965.3
+          ],
+          [
+            247775.6,
+            362960.9
+          ],
+          [
+            247773.6,
+            362953.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 24229889,
+        "name": "tertiary",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4799 6256",
+        "wgs84Centroid": [
+          -4.27385,
+          53.13853
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247993.3,
+            362563.7
+          ],
+          [
+            247993.7,
+            362565.7
+          ],
+          [
+            247993.9,
+            362567.7
+          ],
+          [
+            247993.9,
+            362569.5
+          ],
+          [
+            247992.8,
+            362573.6
+          ],
+          [
+            247990.7,
+            362579.2
+          ],
+          [
+            247984.9,
+            362591.5
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 24229932,
+        "name": "Ffordd Santes Helen",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4805 6248",
+        "wgs84Centroid": [
+          -4.27288,
+          53.13781
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247993.4,
+            362544.3
+          ],
+          [
+            247996.5,
+            362538.1
+          ],
+          [
+            247997.4,
+            362536.1
+          ],
+          [
+            247999.7,
+            362531.8
+          ],
+          [
+            248001.6,
+            362529.3
+          ],
+          [
+            248003.3,
+            362527.4
+          ],
+          [
+            248010.3,
+            362521.5
+          ],
+          [
+            248017.6,
+            362515.7
+          ],
+          [
+            248047.4,
+            362493.6
+          ],
+          [
+            248056.2,
+            362486.8
+          ],
+          [
+            248062,
+            362482
+          ],
+          [
+            248064.9,
+            362480
+          ],
+          [
+            248070.9,
+            362475.8
+          ],
+          [
+            248125.4,
+            362438
+          ],
+          [
+            248127.3,
+            362436.7
+          ],
+          [
+            248144.6,
+            362422.4
+          ],
+          [
+            248160,
+            362408.6
+          ],
+          [
+            248167.3,
+            362399.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 24416793,
+        "name": "Balaclafa",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4789 6296",
+        "wgs84Centroid": [
+          -4.27544,
+          53.14208
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247898,
+            362953.8
+          ],
+          [
+            247898.7,
+            362962.9
+          ],
+          [
+            247899.9,
+            362966.8
+          ],
+          [
+            247905.4,
+            362978.3
+          ],
+          [
+            247908.5,
+            362984.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 24433882,
+        "name": "Poolside",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4813 6273",
+        "wgs84Centroid": [
+          -4.27183,
+          53.1401
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248166.8,
+            362727.8
+          ],
+          [
+            248162.4,
+            362731.3
+          ],
+          [
+            248134.2,
+            362739.1
+          ],
+          [
+            248094.8,
+            362748.3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 28124072,
+        "name": "Balaclafa",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4799 6318",
+        "wgs84Centroid": [
+          -4.27406,
+          53.14407
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247967.8,
+            363121.6
+          ],
+          [
+            247972.4,
+            363131.9
+          ],
+          [
+            247984.5,
+            363159.2
+          ],
+          [
+            247991,
+            363172
+          ],
+          [
+            247999.3,
+            363185.8
+          ],
+          [
+            248005.2,
+            363195.4
+          ],
+          [
+            248011.1,
+            363203.4
+          ],
+          [
+            248016.6,
+            363207.6
+          ],
+          [
+            248026.1,
+            363214.1
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 30147616,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4816 6286",
+        "wgs84Centroid": [
+          -4.27146,
+          53.1412
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248187.6,
+            362769.4
+          ],
+          [
+            248182.9,
+            362788.1
+          ],
+          [
+            248173.4,
+            362822.8
+          ],
+          [
+            248163.3,
+            362861.4
+          ],
+          [
+            248154.1,
+            362899
+          ],
+          [
+            248145.8,
+            362950.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 38501294,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4821 6326",
+        "wgs84Centroid": [
+          -4.27086,
+          53.14487
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248233.8,
+            363292.5
+          ],
+          [
+            248232.8,
+            363290.4
+          ],
+          [
+            248216.1,
+            363267.5
+          ],
+          [
+            248175.5,
+            363212.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 38501295,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4828 6336",
+        "wgs84Centroid": [
+          -4.26987,
+          53.14577
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248254.9,
+            363359.3
+          ],
+          [
+            248270.1,
+            363360.9
+          ],
+          [
+            248275.8,
+            363362.1
+          ],
+          [
+            248285.8,
+            363365.5
+          ],
+          [
+            248291,
+            363368.2
+          ],
+          [
+            248298.7,
+            363373.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 38501296,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4828 6335",
+        "wgs84Centroid": [
+          -4.26992,
+          53.14566
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248298.7,
+            363373.9
+          ],
+          [
+            248295.4,
+            363367.2
+          ],
+          [
+            248290.3,
+            363360.8
+          ],
+          [
+            248282.2,
+            363353.4
+          ],
+          [
+            248274.3,
+            363348.3
+          ],
+          [
+            248262.5,
+            363340.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 43871188,
+        "name": "Balaclafa",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4791 6299",
+        "wgs84Centroid": [
+          -4.27525,
+          53.14234
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247908.5,
+            362984.7
+          ],
+          [
+            247911.9,
+            362992.1
+          ],
+          [
+            247913.7,
+            362996.2
+          ],
+          [
+            247914.8,
+            362998.5
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 43871190,
+        "name": "Balaclafa",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4792 6301",
+        "wgs84Centroid": [
+          -4.27514,
+          53.14253
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247914.8,
+            362998.5
+          ],
+          [
+            247915.5,
+            363000.2
+          ],
+          [
+            247917.3,
+            363004.7
+          ],
+          [
+            247918.9,
+            363008.6
+          ],
+          [
+            247922,
+            363016.3
+          ],
+          [
+            247926.4,
+            363025.5
+          ],
+          [
+            247937.3,
+            363048.8
+          ],
+          [
+            247963.9,
+            363111.8
+          ],
+          [
+            247967.8,
+            363121.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 53237686,
+        "name": "Crown Street",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4796 6281",
+        "wgs84Centroid": [
+          -4.27435,
+          53.14071
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247963.6,
+            362736.3
+          ],
+          [
+            247967.3,
+            362777.4
+          ],
+          [
+            247968.5,
+            362812.1
+          ],
+          [
+            247968.6,
+            362824.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 103309086,
+        "name": "tertiary",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4796 6267",
+        "wgs84Centroid": [
+          -4.27435,
+          53.13944
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247963.6,
+            362736.3
+          ],
+          [
+            247962.7,
+            362707.5
+          ],
+          [
+            247962,
+            362689.8
+          ],
+          [
+            247962.6,
+            362676.1
+          ],
+          [
+            247963.5,
+            362670.8
+          ],
+          [
+            247969.7,
+            362642.9
+          ],
+          [
+            247976.7,
+            362615.2
+          ],
+          [
+            247984.9,
+            362591.5
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 107300898,
+        "name": "Bangor Street",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4799 6289",
+        "wgs84Centroid": [
+          -4.27402,
+          53.14149
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247988.3,
+            362829.2
+          ],
+          [
+            247988.3,
+            362833.7
+          ],
+          [
+            247988.3,
+            362842.6
+          ],
+          [
+            247988,
+            362850.4
+          ],
+          [
+            247989.2,
+            362863.1
+          ],
+          [
+            247993.1,
+            362898.3
+          ],
+          [
+            247995.2,
+            362916.7
+          ],
+          [
+            247995.2,
+            362917
+          ],
+          [
+            247997,
+            362921.8
+          ],
+          [
+            247998.9,
+            362925.9
+          ],
+          [
+            248001.8,
+            362929.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110341355,
+        "name": "Balaclafa",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4806 6319",
+        "wgs84Centroid": [
+          -4.27304,
+          53.14415
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248026.1,
+            363214.1
+          ],
+          [
+            248039.2,
+            363208.6
+          ],
+          [
+            248059.2,
+            363197.4
+          ],
+          [
+            248067.7,
+            363192.4
+          ],
+          [
+            248084,
+            363182.4
+          ],
+          [
+            248094.6,
+            363178.4
+          ],
+          [
+            248103.4,
+            363176.1
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110341402,
+        "name": "Bangor Street",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4812 6315",
+        "wgs84Centroid": [
+          -4.27214,
+          53.1438
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248120.6,
+            363133.4
+          ],
+          [
+            248127,
+            363151
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110341801,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4815 6319",
+        "wgs84Centroid": [
+          -4.27171,
+          53.14419
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248146.8,
+            363184.9
+          ],
+          [
+            248154.2,
+            363191.1
+          ],
+          [
+            248157.3,
+            363194.4
+          ],
+          [
+            248163.1,
+            363200.7
+          ],
+          [
+            248175.5,
+            363212.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110341802,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4816 6319",
+        "wgs84Centroid": [
+          -4.27155,
+          53.14418
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248175.5,
+            363212.9
+          ],
+          [
+            248172.6,
+            363204.9
+          ],
+          [
+            248172.5,
+            363204.6
+          ],
+          [
+            248167.7,
+            363192.4
+          ],
+          [
+            248167.5,
+            363189.7
+          ],
+          [
+            248167.3,
+            363185.9
+          ],
+          [
+            248167.5,
+            363177.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110341842,
+        "name": "Balaclafa",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4811 6317",
+        "wgs84Centroid": [
+          -4.27229,
+          53.14402
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248103.4,
+            363176.1
+          ],
+          [
+            248118,
+            363176.4
+          ],
+          [
+            248132.4,
+            363178.3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110341843,
+        "name": "Balaclafa",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4811 6316",
+        "wgs84Centroid": [
+          -4.27232,
+          53.14395
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248125.3,
+            363157.8
+          ],
+          [
+            248121,
+            363163.6
+          ],
+          [
+            248115.5,
+            363168.8
+          ],
+          [
+            248103.4,
+            363176.1
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110341857,
+        "name": "Bangor Street",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4801 6299",
+        "wgs84Centroid": [
+          -4.27374,
+          53.14232
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248120.6,
+            363133.4
+          ],
+          [
+            248119.3,
+            363131.8
+          ],
+          [
+            248081.7,
+            363081.5
+          ],
+          [
+            248069.5,
+            363065.1
+          ],
+          [
+            248045,
+            363032.2
+          ],
+          [
+            248031.5,
+            363013.6
+          ],
+          [
+            248020.6,
+            362998.5
+          ],
+          [
+            248015,
+            362990.7
+          ],
+          [
+            248009.9,
+            362980.4
+          ],
+          [
+            248002.9,
+            362961
+          ],
+          [
+            248001,
+            362955.5
+          ],
+          [
+            247999,
+            362947
+          ],
+          [
+            247997.8,
+            362938.3
+          ],
+          [
+            247998.6,
+            362934
+          ],
+          [
+            248001.8,
+            362929.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110341858,
+        "name": "Bangor Street",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4812 6313",
+        "wgs84Centroid": [
+          -4.27223,
+          53.14364
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248139,
+            363139.5
+          ],
+          [
+            248120.6,
+            363133.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110342262,
+        "name": "A4871",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4823 6245",
+        "wgs84Centroid": [
+          -4.27017,
+          53.13759
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248250.4,
+            362458.4
+          ],
+          [
+            248244.9,
+            362456.2
+          ],
+          [
+            248241.3,
+            362455.9
+          ],
+          [
+            248236.8,
+            362456.3
+          ],
+          [
+            248232.8,
+            362458.3
+          ],
+          [
+            248229.4,
+            362460.8
+          ],
+          [
+            248225.5,
+            362465.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110343211,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": "yes",
+        "bngRef": "SH 4819 6272",
+        "wgs84Centroid": [
+          -4.2709,
+          53.14
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248203,
+            362679.8
+          ],
+          [
+            248199.1,
+            362708.4
+          ],
+          [
+            248196.2,
+            362726.2
+          ],
+          [
+            248193,
+            362742.4
+          ],
+          [
+            248187.6,
+            362769.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110343213,
+        "name": "Tanrallt",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4837 6283",
+        "wgs84Centroid": [
+          -4.26824,
+          53.14105
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248249.7,
+            362736.6
+          ],
+          [
+            248252,
+            362738.2
+          ],
+          [
+            248267.8,
+            362749.1
+          ],
+          [
+            248378.3,
+            362837.3
+          ],
+          [
+            248394.4,
+            362849.6
+          ],
+          [
+            248401.2,
+            362853.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110343214,
+        "name": "Tanrallt",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4823 6272",
+        "wgs84Centroid": [
+          -4.27035,
+          53.14001
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248249.7,
+            362736.6
+          ],
+          [
+            248239.6,
+            362730.4
+          ],
+          [
+            248233.1,
+            362725.8
+          ],
+          [
+            248229.1,
+            362721.7
+          ],
+          [
+            248224.4,
+            362715.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110343377,
+        "name": "Tanrallt",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4841 6286",
+        "wgs84Centroid": [
+          -4.26763,
+          53.14134
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248401.2,
+            362853.6
+          ],
+          [
+            248419.5,
+            362868.1
+          ],
+          [
+            248433.4,
+            362882.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110343378,
+        "name": "primary",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4844 6285",
+        "wgs84Centroid": [
+          -4.26728,
+          53.14121
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248448.1,
+            362889
+          ],
+          [
+            248452.2,
+            362888.4
+          ],
+          [
+            248455.9,
+            362886.8
+          ],
+          [
+            248459.4,
+            362884.3
+          ],
+          [
+            248462.2,
+            362881.2
+          ],
+          [
+            248464.1,
+            362877.5
+          ],
+          [
+            248465.2,
+            362873.4
+          ],
+          [
+            248465.3,
+            362869.2
+          ],
+          [
+            248464.5,
+            362865.1
+          ],
+          [
+            248462.7,
+            362861.3
+          ],
+          [
+            248460.2,
+            362858.1
+          ],
+          [
+            248457,
+            362855.5
+          ],
+          [
+            248453.3,
+            362853.7
+          ],
+          [
+            248449.3,
+            362852.7
+          ],
+          [
+            248446.1,
+            362852.6
+          ],
+          [
+            248442.8,
+            362853.1
+          ],
+          [
+            248439.7,
+            362854.1
+          ],
+          [
+            248436.9,
+            362855.7
+          ],
+          [
+            248433.9,
+            362858.2
+          ],
+          [
+            248431.5,
+            362861.2
+          ],
+          [
+            248429.8,
+            362864.7
+          ],
+          [
+            248428.9,
+            362868.5
+          ],
+          [
+            248428.8,
+            362872.4
+          ],
+          [
+            248429.6,
+            362876.2
+          ],
+          [
+            248431.1,
+            362879.8
+          ],
+          [
+            248433.4,
+            362882.9
+          ],
+          [
+            248436.5,
+            362885.7
+          ],
+          [
+            248440.1,
+            362887.7
+          ],
+          [
+            248444,
+            362888.8
+          ],
+          [
+            248448.1,
+            362889
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110343380,
+        "name": "Ffordd Bethel",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4845 6290",
+        "wgs84Centroid": [
+          -4.2672,
+          53.14169
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248436.5,
+            362885.7
+          ],
+          [
+            248444.8,
+            362897.2
+          ],
+          [
+            248450.1,
+            362906.4
+          ],
+          [
+            248452.5,
+            362911.8
+          ],
+          [
+            248454.9,
+            362919.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110343381,
+        "name": "Ffordd Llanberis",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4845 6285",
+        "wgs84Centroid": [
+          -4.26703,
+          53.14119
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248476.7,
+            362841.6
+          ],
+          [
+            248467.1,
+            362846.9
+          ],
+          [
+            248459.3,
+            362850.1
+          ],
+          [
+            248449.3,
+            362852.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110343382,
+        "name": "Ffordd Llanberis",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4847 6284",
+        "wgs84Centroid": [
+          -4.26686,
+          53.14118
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248464.5,
+            362865.1
+          ],
+          [
+            248467.4,
+            362856.2
+          ],
+          [
+            248470.5,
+            362849.2
+          ],
+          [
+            248476.7,
+            362841.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110343384,
+        "name": "Tanrallt",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4842 6285",
+        "wgs84Centroid": [
+          -4.26761,
+          53.14124
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248436.9,
+            362855.7
+          ],
+          [
+            248427.9,
+            362856.9
+          ],
+          [
+            248420.8,
+            362856.6
+          ],
+          [
+            248412.9,
+            362855.8
+          ],
+          [
+            248401.2,
+            362853.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 110343385,
+        "name": "Ffordd Bethel",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4845 6289",
+        "wgs84Centroid": [
+          -4.26712,
+          53.14159
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248454.9,
+            362919.2
+          ],
+          [
+            248453.9,
+            362901.9
+          ],
+          [
+            248454.9,
+            362895.6
+          ],
+          [
+            248455.9,
+            362886.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 114145887,
+        "name": "Llanbeblig Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4889 6214",
+        "wgs84Centroid": [
+          -4.26021,
+          53.13501
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249039.2,
+            362106.5
+          ],
+          [
+            249015.5,
+            362111.7
+          ],
+          [
+            248952.7,
+            362125.8
+          ],
+          [
+            248947.4,
+            362127.5
+          ],
+          [
+            248893.5,
+            362148.1
+          ],
+          [
+            248835.5,
+            362177.6
+          ],
+          [
+            248777.3,
+            362213.5
+          ],
+          [
+            248732.2,
+            362243.9
+          ],
+          [
+            248703.5,
+            362263.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 115672105,
+        "name": "Constantine Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4854 6236",
+        "wgs84Centroid": [
+          -4.26547,
+          53.13682
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248703.5,
+            362263.4
+          ],
+          [
+            248666.6,
+            362290.8
+          ],
+          [
+            248650.1,
+            362300.5
+          ],
+          [
+            248582.7,
+            362343.5
+          ],
+          [
+            248572.7,
+            362348.9
+          ],
+          [
+            248548.2,
+            362361
+          ],
+          [
+            248460.7,
+            362407.1
+          ],
+          [
+            248433.2,
+            362424.6
+          ],
+          [
+            248358.4,
+            362474.6
+          ],
+          [
+            248308.7,
+            362507.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 116727693,
+        "name": "Constantine Terrace",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4828 6251",
+        "wgs84Centroid": [
+          -4.26947,
+          53.13811
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248277.4,
+            362526.3
+          ],
+          [
+            248284.2,
+            362518.5
+          ],
+          [
+            248285.3,
+            362513.2
+          ],
+          [
+            248285,
+            362508.9
+          ],
+          [
+            248283.3,
+            362503
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 116727696,
+        "name": "Constantine Terrace",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4829 6250",
+        "wgs84Centroid": [
+          -4.26935,
+          53.13807
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248308.7,
+            362507.7
+          ],
+          [
+            248300.4,
+            362509
+          ],
+          [
+            248293,
+            362508.7
+          ],
+          [
+            248288,
+            362506.6
+          ],
+          [
+            248283.3,
+            362503
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 116727699,
+        "name": "Lôn Parc",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4822 6246",
+        "wgs84Centroid": [
+          -4.27034,
+          53.13766
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248233.6,
+            362425.7
+          ],
+          [
+            248225.5,
+            362465.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 116728166,
+        "name": "Constantine Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4829 6251",
+        "wgs84Centroid": [
+          -4.26929,
+          53.13814
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248295.4,
+            362517
+          ],
+          [
+            248297.7,
+            362515.4
+          ],
+          [
+            248308.7,
+            362507.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 116728168,
+        "name": "Tithebarn Street",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4822 6256",
+        "wgs84Centroid": [
+          -4.27045,
+          53.13857
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248209.9,
+            362597.7
+          ],
+          [
+            248215,
+            362579.2
+          ],
+          [
+            248218.2,
+            362572.2
+          ],
+          [
+            248221.7,
+            362566.4
+          ],
+          [
+            248226.6,
+            362561.2
+          ],
+          [
+            248234.9,
+            362556.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 116728961,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4820 6265",
+        "wgs84Centroid": [
+          -4.27072,
+          53.13934
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248209.9,
+            362597.7
+          ],
+          [
+            248205.8,
+            362652.8
+          ],
+          [
+            248203,
+            362679.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 116728962,
+        "name": "Newborough Street",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4821 6254",
+        "wgs84Centroid": [
+          -4.27056,
+          53.13837
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248225.5,
+            362465.2
+          ],
+          [
+            248215.1,
+            362522
+          ],
+          [
+            248213.1,
+            362543.9
+          ],
+          [
+            248212.6,
+            362546.7
+          ],
+          [
+            248210.7,
+            362554.1
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 120874071,
+        "name": "Y Bont Bridd",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4797 6272",
+        "wgs84Centroid": [
+          -4.27421,
+          53.13994
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248002,
+            362773.9
+          ],
+          [
+            247996.2,
+            362768.7
+          ],
+          [
+            247986.9,
+            362750.1
+          ],
+          [
+            247977.8,
+            362732.5
+          ],
+          [
+            247976.7,
+            362730.2
+          ],
+          [
+            247975,
+            362726.2
+          ],
+          [
+            247973.2,
+            362722.9
+          ],
+          [
+            247966.4,
+            362710.5
+          ],
+          [
+            247963.4,
+            362703.6
+          ],
+          [
+            247962.6,
+            362701.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 121295488,
+        "name": "Y Bont Bridd",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4799 6279",
+        "wgs84Centroid": [
+          -4.27389,
+          53.14059
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248002,
+            362773.9
+          ],
+          [
+            248001.8,
+            362789.7
+          ],
+          [
+            247998.4,
+            362797.8
+          ],
+          [
+            247988.8,
+            362820.9
+          ],
+          [
+            247988.3,
+            362829.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 122661641,
+        "name": "Tanrallt",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4823 6273",
+        "wgs84Centroid": [
+          -4.27033,
+          53.14009
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248222.9,
+            362738.8
+          ],
+          [
+            248229.1,
+            362735.6
+          ],
+          [
+            248234.8,
+            362735
+          ],
+          [
+            248240.5,
+            362734.7
+          ],
+          [
+            248249.7,
+            362736.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 134551992,
+        "name": "Constantine Terrace",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4825 6246",
+        "wgs84Centroid": [
+          -4.26984,
+          53.1377
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248283.3,
+            362503
+          ],
+          [
+            248270.6,
+            362484.7
+          ],
+          [
+            248258.9,
+            362468.2
+          ],
+          [
+            248250.4,
+            362458.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 134705813,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4814 6299",
+        "wgs84Centroid": [
+          -4.27181,
+          53.1424
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248145.8,
+            362950.4
+          ],
+          [
+            248145.2,
+            362962
+          ],
+          [
+            248144,
+            362995.3
+          ],
+          [
+            248144,
+            363024
+          ],
+          [
+            248146.4,
+            363053.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 139434318,
+        "name": "Ffordd Bethel",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4846 6295",
+        "wgs84Centroid": [
+          -4.26703,
+          53.1421
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248454.9,
+            362919.2
+          ],
+          [
+            248455.6,
+            362925.9
+          ],
+          [
+            248456.7,
+            362931.1
+          ],
+          [
+            248459.8,
+            362943.3
+          ],
+          [
+            248462.6,
+            362951.1
+          ],
+          [
+            248469.6,
+            362964.2
+          ],
+          [
+            248471.6,
+            362968.2
+          ],
+          [
+            248474.7,
+            362974.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 139509831,
+        "name": "Ffordd Santes Helen",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4814 6214",
+        "wgs84Centroid": [
+          -4.27133,
+          53.13479
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248167.3,
+            362399.2
+          ],
+          [
+            248176.2,
+            362387.7
+          ],
+          [
+            248187.2,
+            362367.1
+          ],
+          [
+            248196.2,
+            362348.3
+          ],
+          [
+            248202.4,
+            362329.8
+          ],
+          [
+            248209.7,
+            362303.6
+          ],
+          [
+            248213,
+            362277.9
+          ],
+          [
+            248213.1,
+            362266
+          ],
+          [
+            248210.9,
+            362246.8
+          ],
+          [
+            248204.8,
+            362224.5
+          ],
+          [
+            248198.1,
+            362208.5
+          ],
+          [
+            248149.4,
+            362147.8
+          ],
+          [
+            248140.5,
+            362136.6
+          ],
+          [
+            248131.1,
+            362119.3
+          ],
+          [
+            248123.6,
+            362103.6
+          ],
+          [
+            248115.4,
+            362059.6
+          ],
+          [
+            248111.2,
+            362026.3
+          ],
+          [
+            248111.3,
+            361942.9
+          ],
+          [
+            248114.5,
+            361933.5
+          ],
+          [
+            248119.4,
+            361919
+          ],
+          [
+            248157.6,
+            361831
+          ],
+          [
+            248175.6,
+            361813.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 139509836,
+        "name": "Lôn Parc",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4825 6222",
+        "wgs84Centroid": [
+          -4.26985,
+          53.13548
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248233.6,
+            362425.7
+          ],
+          [
+            248238.3,
+            362396
+          ],
+          [
+            248241.5,
+            362371.8
+          ],
+          [
+            248243.9,
+            362352.9
+          ],
+          [
+            248244.6,
+            362346.6
+          ],
+          [
+            248245.7,
+            362332.6
+          ],
+          [
+            248249.3,
+            362300.8
+          ],
+          [
+            248251.5,
+            362261.9
+          ],
+          [
+            248251,
+            362248.3
+          ],
+          [
+            248250.7,
+            362240.8
+          ],
+          [
+            248250.4,
+            362220.7
+          ],
+          [
+            248247.8,
+            362148.2
+          ],
+          [
+            248247.1,
+            362133.6
+          ],
+          [
+            248244.5,
+            362061.3
+          ],
+          [
+            248243.7,
+            362037.6
+          ],
+          [
+            248243,
+            362017.8
+          ],
+          [
+            248241.2,
+            361963.1
+          ],
+          [
+            248241.8,
+            361874.1
+          ],
+          [
+            248241.9,
+            361859.1
+          ],
+          [
+            248239.8,
+            361846.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 139509838,
+        "name": "Lôn Parc",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4823 6243",
+        "wgs84Centroid": [
+          -4.27017,
+          53.13743
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248250.4,
+            362458.4
+          ],
+          [
+            248241.3,
+            362448.9
+          ],
+          [
+            248238.2,
+            362443.6
+          ],
+          [
+            248236.4,
+            362439.3
+          ],
+          [
+            248235,
+            362433.7
+          ],
+          [
+            248233.6,
+            362425.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 155792717,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4824 6331",
+        "wgs84Centroid": [
+          -4.27042,
+          53.1453
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248254.1,
+            363331.4
+          ],
+          [
+            248250.6,
+            363323.8
+          ],
+          [
+            248247.2,
+            363314.7
+          ],
+          [
+            248242.6,
+            363304.2
+          ],
+          [
+            248233.8,
+            363292.5
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 155792718,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4823 6331",
+        "wgs84Centroid": [
+          -4.27058,
+          53.14526
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248233.8,
+            363292.5
+          ],
+          [
+            248235.1,
+            363300.4
+          ],
+          [
+            248236.2,
+            363310.1
+          ],
+          [
+            248238,
+            363326.2
+          ],
+          [
+            248237.8,
+            363333.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 156042676,
+        "name": "Pen Deitsh",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4784 6270",
+        "wgs84Centroid": [
+          -4.27619,
+          53.13974
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247755.1,
+            362700.4
+          ],
+          [
+            247760.3,
+            362701.6
+          ],
+          [
+            247795.6,
+            362705.3
+          ],
+          [
+            247804.7,
+            362707.1
+          ],
+          [
+            247823.7,
+            362708.6
+          ],
+          [
+            247832,
+            362709
+          ],
+          [
+            247836.7,
+            362708.9
+          ],
+          [
+            247841.8,
+            362708.3
+          ],
+          [
+            247844.8,
+            362707.8
+          ],
+          [
+            247851.6,
+            362706
+          ],
+          [
+            247859.3,
+            362703.8
+          ],
+          [
+            247868,
+            362701.3
+          ],
+          [
+            247872.1,
+            362700.1
+          ],
+          [
+            247876.1,
+            362698.1
+          ],
+          [
+            247878.2,
+            362696.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 184015909,
+        "name": "Welsh Highland Railway",
+        "kind": "railway:narrow_gauge",
+        "bridge": null,
+        "bngRef": "SH 4821 6220",
+        "wgs84Centroid": [
+          -4.27043,
+          53.13532
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248197.2,
+            361742.4
+          ],
+          [
+            248196.6,
+            361754.6
+          ],
+          [
+            248195.3,
+            361767.3
+          ],
+          [
+            248194.3,
+            361778.2
+          ],
+          [
+            248191.8,
+            361789.9
+          ],
+          [
+            248190,
+            361800.4
+          ],
+          [
+            248185.5,
+            361817.8
+          ],
+          [
+            248180.2,
+            361831.7
+          ],
+          [
+            248165.4,
+            361872.9
+          ],
+          [
+            248141,
+            361928.2
+          ],
+          [
+            248136.2,
+            361941.6
+          ],
+          [
+            248133.3,
+            361951.6
+          ],
+          [
+            248131,
+            361966.1
+          ],
+          [
+            248129.4,
+            361982.2
+          ],
+          [
+            248128.8,
+            361995
+          ],
+          [
+            248129.2,
+            362010.9
+          ],
+          [
+            248130.2,
+            362025.7
+          ],
+          [
+            248132.3,
+            362040.6
+          ],
+          [
+            248135.5,
+            362055.3
+          ],
+          [
+            248140,
+            362071
+          ],
+          [
+            248144.3,
+            362084
+          ],
+          [
+            248149,
+            362096.5
+          ],
+          [
+            248154.9,
+            362110.5
+          ],
+          [
+            248161.6,
+            362123.2
+          ],
+          [
+            248170,
+            362137.6
+          ],
+          [
+            248177.9,
+            362149.7
+          ],
+          [
+            248197.5,
+            362177.2
+          ],
+          [
+            248203.1,
+            362186.8
+          ],
+          [
+            248207.6,
+            362195.9
+          ],
+          [
+            248211.3,
+            362204.4
+          ],
+          [
+            248215.4,
+            362216.3
+          ],
+          [
+            248219.6,
+            362229.9
+          ],
+          [
+            248222.2,
+            362241.3
+          ],
+          [
+            248224.2,
+            362254.5
+          ],
+          [
+            248225.3,
+            362265
+          ],
+          [
+            248225.6,
+            362275.8
+          ],
+          [
+            248225.2,
+            362285.9
+          ],
+          [
+            248224.3,
+            362295
+          ],
+          [
+            248222.5,
+            362305.1
+          ],
+          [
+            248219.9,
+            362314.7
+          ],
+          [
+            248213.2,
+            362335
+          ],
+          [
+            248202.9,
+            362362
+          ],
+          [
+            248196.5,
+            362376.8
+          ],
+          [
+            248187.7,
+            362391.7
+          ],
+          [
+            248179.8,
+            362401.7
+          ],
+          [
+            248173.1,
+            362409
+          ],
+          [
+            248164.7,
+            362416.8
+          ],
+          [
+            248155,
+            362425
+          ],
+          [
+            248129.7,
+            362444.4
+          ],
+          [
+            248116.6,
+            362453.7
+          ],
+          [
+            248099.5,
+            362466
+          ],
+          [
+            248086.9,
+            362475.5
+          ],
+          [
+            248078.9,
+            362481.3
+          ],
+          [
+            248074.8,
+            362484.7
+          ],
+          [
+            248071.8,
+            362487.8
+          ],
+          [
+            248065.9,
+            362494
+          ],
+          [
+            248056,
+            362504.5
+          ],
+          [
+            248009.8,
+            362556.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 240047381,
+        "name": "Welsh Highland Railway",
+        "kind": "railway:narrow_gauge",
+        "bridge": null,
+        "bngRef": "SH 4815 6243",
+        "wgs84Centroid": [
+          -4.27144,
+          53.13735
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248196.5,
+            362376.8
+          ],
+          [
+            248189.7,
+            362394
+          ],
+          [
+            248186.4,
+            362399.8
+          ],
+          [
+            248181.9,
+            362405.8
+          ],
+          [
+            248175,
+            362413.1
+          ],
+          [
+            248164.4,
+            362422.5
+          ],
+          [
+            248151.3,
+            362432.6
+          ],
+          [
+            248131.6,
+            362446.8
+          ],
+          [
+            248099.7,
+            362469.3
+          ],
+          [
+            248085.7,
+            362479.6
+          ],
+          [
+            248078.6,
+            362485
+          ],
+          [
+            248072.9,
+            362490
+          ],
+          [
+            248056,
+            362504.5
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 256621113,
+        "name": "platform",
+        "kind": "railway:platform",
+        "bridge": null,
+        "bngRef": "SH 4804 6250",
+        "wgs84Centroid": [
+          -4.273,
+          53.13796
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248182.7,
+            362394.2
+          ],
+          [
+            248171.6,
+            362407.9
+          ],
+          [
+            248160,
+            362419
+          ],
+          [
+            248150,
+            362427.3
+          ],
+          [
+            248140,
+            362435.2
+          ],
+          [
+            248085.6,
+            362474.8
+          ],
+          [
+            248081.6,
+            362477.8
+          ],
+          [
+            248068.3,
+            362489.7
+          ],
+          [
+            248056.1,
+            362502.2
+          ],
+          [
+            248033,
+            362524.3
+          ],
+          [
+            248031.1,
+            362521.9
+          ],
+          [
+            248029.3,
+            362519.8
+          ],
+          [
+            248048.8,
+            362504
+          ],
+          [
+            248054.6,
+            362499.6
+          ],
+          [
+            248063.6,
+            362487.6
+          ],
+          [
+            248073.4,
+            362479.7
+          ],
+          [
+            248102.2,
+            362458
+          ],
+          [
+            248131.1,
+            362436.6
+          ],
+          [
+            248145.7,
+            362425.3
+          ],
+          [
+            248157.6,
+            362414.7
+          ],
+          [
+            248167.5,
+            362404.8
+          ],
+          [
+            248170,
+            362400.6
+          ],
+          [
+            248177.9,
+            362396.6
+          ],
+          [
+            248182.7,
+            362394.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 264087540,
+        "name": "Ffordd Llanberis",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4873 6276",
+        "wgs84Centroid": [
+          -4.26288,
+          53.14048
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248980.4,
+            362673.9
+          ],
+          [
+            248963,
+            362664.7
+          ],
+          [
+            248937.1,
+            362653.8
+          ],
+          [
+            248925.3,
+            362649.7
+          ],
+          [
+            248914.2,
+            362647.2
+          ],
+          [
+            248908.7,
+            362647
+          ],
+          [
+            248891.3,
+            362646.9
+          ],
+          [
+            248867.5,
+            362648.5
+          ],
+          [
+            248851.9,
+            362651.4
+          ],
+          [
+            248839.3,
+            362654.9
+          ],
+          [
+            248829.2,
+            362658.9
+          ],
+          [
+            248820.5,
+            362662.8
+          ],
+          [
+            248811.9,
+            362667.7
+          ],
+          [
+            248802.2,
+            362675.5
+          ],
+          [
+            248795.6,
+            362681.7
+          ],
+          [
+            248788.4,
+            362691.4
+          ],
+          [
+            248783.9,
+            362698.8
+          ],
+          [
+            248773.1,
+            362714.3
+          ],
+          [
+            248751.2,
+            362744.6
+          ],
+          [
+            248746.8,
+            362749.9
+          ],
+          [
+            248741.4,
+            362756.3
+          ],
+          [
+            248734.2,
+            362762.5
+          ],
+          [
+            248726.2,
+            362767.3
+          ],
+          [
+            248722.6,
+            362768
+          ],
+          [
+            248712.1,
+            362770.2
+          ],
+          [
+            248690.6,
+            362773.4
+          ],
+          [
+            248679.6,
+            362775.1
+          ],
+          [
+            248668.4,
+            362776
+          ],
+          [
+            248663.7,
+            362776.3
+          ],
+          [
+            248640.9,
+            362778
+          ],
+          [
+            248627.4,
+            362778.8
+          ],
+          [
+            248618.2,
+            362779.5
+          ],
+          [
+            248608.8,
+            362780.2
+          ],
+          [
+            248583.3,
+            362782.4
+          ],
+          [
+            248580.8,
+            362782.8
+          ],
+          [
+            248565.9,
+            362786.1
+          ],
+          [
+            248555.3,
+            362789.4
+          ],
+          [
+            248542,
+            362794.9
+          ],
+          [
+            248531,
+            362800.2
+          ],
+          [
+            248514.6,
+            362809.2
+          ],
+          [
+            248509,
+            362812.8
+          ],
+          [
+            248490.4,
+            362828
+          ],
+          [
+            248476.7,
+            362841.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 296110102,
+        "name": "Llanbeblig Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4906 6210",
+        "wgs84Centroid": [
+          -4.25757,
+          53.13463
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249138.8,
+            362086.8
+          ],
+          [
+            249069.3,
+            362100.5
+          ],
+          [
+            249039.2,
+            362106.5
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 401478763,
+        "name": "Y Maes",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4788 6269",
+        "wgs84Centroid": [
+          -4.2755,
+          53.13967
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247958.3,
+            362694.6
+          ],
+          [
+            247952.8,
+            362695
+          ],
+          [
+            247946.6,
+            362695.4
+          ],
+          [
+            247887.6,
+            362699.2
+          ],
+          [
+            247884.6,
+            362699.4
+          ],
+          [
+            247878.2,
+            362696.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 403387203,
+        "name": "Glan Môr Ucha",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4796 6284",
+        "wgs84Centroid": [
+          -4.27436,
+          53.14098
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247968.6,
+            362824.7
+          ],
+          [
+            247968.5,
+            362842.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 403387204,
+        "name": "Glan Môr Ucha",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4795 6292",
+        "wgs84Centroid": [
+          -4.27462,
+          53.14169
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247968.5,
+            362842.4
+          ],
+          [
+            247968.2,
+            362851.4
+          ],
+          [
+            247967.6,
+            362863.2
+          ],
+          [
+            247966.8,
+            362877.9
+          ],
+          [
+            247965.5,
+            362890.3
+          ],
+          [
+            247963.5,
+            362900
+          ],
+          [
+            247960.2,
+            362910.8
+          ],
+          [
+            247953.3,
+            362921.8
+          ],
+          [
+            247948,
+            362928.9
+          ],
+          [
+            247942.7,
+            362933.8
+          ],
+          [
+            247933.2,
+            362940.3
+          ],
+          [
+            247922.9,
+            362946.3
+          ],
+          [
+            247911.6,
+            362950.2
+          ],
+          [
+            247898,
+            362953.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 432943393,
+        "name": "Ffordd Bethel",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4853 6309",
+        "wgs84Centroid": [
+          -4.266,
+          53.14343
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248474.7,
+            362974.6
+          ],
+          [
+            248480.6,
+            362985.4
+          ],
+          [
+            248496.5,
+            363013.7
+          ],
+          [
+            248503.7,
+            363028
+          ],
+          [
+            248510.5,
+            363041.8
+          ],
+          [
+            248522.3,
+            363068.3
+          ],
+          [
+            248536.4,
+            363096.9
+          ],
+          [
+            248569.5,
+            363166.9
+          ],
+          [
+            248574.1,
+            363173.5
+          ],
+          [
+            248617.5,
+            363236.5
+          ],
+          [
+            248623.8,
+            363245.5
+          ],
+          [
+            248631.9,
+            363256.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 432943423,
+        "name": "Ffordd Bethel",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4880 6342",
+        "wgs84Centroid": [
+          -4.26211,
+          53.14649
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248631.9,
+            363256.2
+          ],
+          [
+            248677.9,
+            363306.4
+          ],
+          [
+            248751.5,
+            363377.3
+          ],
+          [
+            248753.4,
+            363379.2
+          ],
+          [
+            248806.9,
+            363429.2
+          ],
+          [
+            248844.8,
+            363457.7
+          ],
+          [
+            248871.8,
+            363467.2
+          ],
+          [
+            248893.5,
+            363470.9
+          ],
+          [
+            248900,
+            363472
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 441115756,
+        "name": "Tithebarn Street",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4825 6254",
+        "wgs84Centroid": [
+          -4.26993,
+          53.13835
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248234.9,
+            362556.6
+          ],
+          [
+            248255.6,
+            362540.9
+          ],
+          [
+            248277.4,
+            362526.3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 441115757,
+        "name": "Tithebarn Street",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4829 6251",
+        "wgs84Centroid": [
+          -4.26938,
+          53.13817
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248277.4,
+            362526.3
+          ],
+          [
+            248291.6,
+            362519
+          ],
+          [
+            248295.4,
+            362517
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 524425662,
+        "name": "Pool Street",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4812 6265",
+        "wgs84Centroid": [
+          -4.27189,
+          53.13938
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248004.8,
+            362683.4
+          ],
+          [
+            248006.4,
+            362683.3
+          ],
+          [
+            248047.8,
+            362678.3
+          ],
+          [
+            248107.9,
+            362670.7
+          ],
+          [
+            248118,
+            362665.4
+          ],
+          [
+            248126.7,
+            362660.4
+          ],
+          [
+            248128.2,
+            362659.3
+          ],
+          [
+            248133.8,
+            362655
+          ],
+          [
+            248146.4,
+            362641.9
+          ],
+          [
+            248170.4,
+            362614.7
+          ],
+          [
+            248182.6,
+            362600.6
+          ],
+          [
+            248186.3,
+            362598.2
+          ],
+          [
+            248189.3,
+            362598.1
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 524425663,
+        "name": "Y Bont Bridd",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4796 6269",
+        "wgs84Centroid": [
+          -4.27441,
+          53.13968
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247962.6,
+            362701.4
+          ],
+          [
+            247960.8,
+            362698.6
+          ],
+          [
+            247958.3,
+            362694.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 639233907,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4816 6312",
+        "wgs84Centroid": [
+          -4.27162,
+          53.14357
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248167.7,
+            363136.6
+          ],
+          [
+            248161.2,
+            363125.3
+          ],
+          [
+            248154.7,
+            363107.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 668458122,
+        "name": "Stryd yr Eglwys",
+        "kind": "highway:secondary",
+        "bridge": null,
+        "bngRef": "SH 4776 6291",
+        "wgs84Centroid": [
+          -4.27749,
+          53.14155
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247772.1,
+            362948.4
+          ],
+          [
+            247771.1,
+            362945.2
+          ],
+          [
+            247761.3,
+            362912.7
+          ],
+          [
+            247755.3,
+            362872.8
+          ],
+          [
+            247749.9,
+            362818.3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 747176866,
+        "name": "Saint David's Roundabout",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4817 6316",
+        "wgs84Centroid": [
+          -4.27139,
+          53.14395
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248167.5,
+            363177.8
+          ],
+          [
+            248171,
+            363175.2
+          ],
+          [
+            248171.2,
+            363175.1
+          ],
+          [
+            248174.4,
+            363171.9
+          ],
+          [
+            248177.8,
+            363166.1
+          ],
+          [
+            248180,
+            363158.4
+          ],
+          [
+            248178.4,
+            363149.8
+          ],
+          [
+            248174.7,
+            363142.8
+          ],
+          [
+            248167.7,
+            363136.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 747176869,
+        "name": "primary",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4822 6272",
+        "wgs84Centroid": [
+          -4.27045,
+          53.13997
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248166.8,
+            362727.8
+          ],
+          [
+            248169.7,
+            362735
+          ],
+          [
+            248173.5,
+            362739.1
+          ],
+          [
+            248177.1,
+            362741.9
+          ],
+          [
+            248182.7,
+            362744.6
+          ],
+          [
+            248192,
+            362746.6
+          ],
+          [
+            248204.3,
+            362747.5
+          ],
+          [
+            248213,
+            362746.5
+          ],
+          [
+            248218,
+            362744.1
+          ],
+          [
+            248222.9,
+            362738.8
+          ],
+          [
+            248225.6,
+            362730
+          ],
+          [
+            248226.2,
+            362721.8
+          ],
+          [
+            248224.4,
+            362715.4
+          ],
+          [
+            248220.5,
+            362710.6
+          ],
+          [
+            248213.8,
+            362707.1
+          ],
+          [
+            248204.3,
+            362704.3
+          ],
+          [
+            248194.2,
+            362702.8
+          ],
+          [
+            248185.8,
+            362703.4
+          ],
+          [
+            248179.3,
+            362704.1
+          ],
+          [
+            248171.2,
+            362710.3
+          ],
+          [
+            248168,
+            362716.9
+          ],
+          [
+            248166.8,
+            362722.9
+          ],
+          [
+            248166.8,
+            362727.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 747176870,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4820 6257",
+        "wgs84Centroid": [
+          -4.27065,
+          53.13868
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248210.7,
+            362554.1
+          ],
+          [
+            248208.3,
+            362578.6
+          ],
+          [
+            248209.9,
+            362597.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 748947067,
+        "name": "primary",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4824 6333",
+        "wgs84Centroid": [
+          -4.27042,
+          53.14544
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248254.1,
+            363331.4
+          ],
+          [
+            248250.9,
+            363330.4
+          ],
+          [
+            248247.7,
+            363330
+          ],
+          [
+            248242.4,
+            363331
+          ],
+          [
+            248237.8,
+            363333.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 748947068,
+        "name": "primary",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4825 6333",
+        "wgs84Centroid": [
+          -4.27028,
+          53.14547
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248262.5,
+            363340.7
+          ],
+          [
+            248260.4,
+            363336.5
+          ],
+          [
+            248257.5,
+            363333.5
+          ],
+          [
+            248254.1,
+            363331.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 748947069,
+        "name": "primary",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4826 6335",
+        "wgs84Centroid": [
+          -4.27023,
+          53.14566
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248254.9,
+            363359.3
+          ],
+          [
+            248257.2,
+            363357.8
+          ],
+          [
+            248259.2,
+            363356
+          ],
+          [
+            248260.9,
+            363353.7
+          ],
+          [
+            248262.2,
+            363351.2
+          ],
+          [
+            248263.3,
+            363345.9
+          ],
+          [
+            248262.5,
+            363340.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 760840123,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4814 6308",
+        "wgs84Centroid": [
+          -4.27177,
+          53.14319
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248146.4,
+            363053.9
+          ],
+          [
+            248149.6,
+            363083
+          ],
+          [
+            248154.7,
+            363107.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 760840124,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4815 6312",
+        "wgs84Centroid": [
+          -4.27175,
+          53.14358
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248154.7,
+            363107.9
+          ],
+          [
+            248152.2,
+            363125.8
+          ],
+          [
+            248149.5,
+            363136.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1102298807,
+        "name": "Ffordd Santes Helen",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4798 6254",
+        "wgs84Centroid": [
+          -4.27398,
+          53.13829
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247986.2,
+            362566.1
+          ],
+          [
+            247989.9,
+            362565.4
+          ],
+          [
+            247993.3,
+            362563.7
+          ],
+          [
+            247995.9,
+            362561
+          ],
+          [
+            247997.6,
+            362557.7
+          ],
+          [
+            247998.2,
+            362554
+          ],
+          [
+            247997.6,
+            362550.4
+          ],
+          [
+            247995.9,
+            362547
+          ],
+          [
+            247993.4,
+            362544.3
+          ],
+          [
+            247990.6,
+            362542.8
+          ],
+          [
+            247987.5,
+            362542
+          ],
+          [
+            247984.3,
+            362542
+          ],
+          [
+            247981.2,
+            362542.9
+          ],
+          [
+            247978.5,
+            362544.5
+          ],
+          [
+            247976.3,
+            362546.8
+          ],
+          [
+            247974.7,
+            362549.6
+          ],
+          [
+            247974,
+            362552.7
+          ],
+          [
+            247974.1,
+            362555.9
+          ],
+          [
+            247975,
+            362559
+          ],
+          [
+            247976.7,
+            362561.7
+          ],
+          [
+            247979,
+            362563.8
+          ],
+          [
+            247982.4,
+            362565.5
+          ],
+          [
+            247986.2,
+            362566.1
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1214637765,
+        "name": "Ffordd-y-Gogledd",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4835 6344",
+        "wgs84Centroid": [
+          -4.26889,
+          53.14652
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248298.7,
+            363373.9
+          ],
+          [
+            248303.9,
+            363380.8
+          ],
+          [
+            248305,
+            363382.3
+          ],
+          [
+            248325.2,
+            363408.5
+          ],
+          [
+            248332.8,
+            363418.9
+          ],
+          [
+            248353.6,
+            363447.2
+          ],
+          [
+            248360.7,
+            363455.5
+          ],
+          [
+            248384,
+            363486.4
+          ],
+          [
+            248411.3,
+            363522.5
+          ],
+          [
+            248433.8,
+            363550.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1229897876,
+        "name": "Ffordd Llanberis",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4900 6268",
+        "wgs84Centroid": [
+          -4.2588,
+          53.1399
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249018.1,
+            362699.2
+          ],
+          [
+            249005.7,
+            362689.9
+          ],
+          [
+            249005.1,
+            362689.5
+          ],
+          [
+            248993.5,
+            362681.6
+          ],
+          [
+            248980.4,
+            362673.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1326345469,
+        "name": "Stryd yr Eglwys",
+        "kind": "highway:secondary",
+        "bridge": "yes",
+        "bngRef": "SH 4777 6295",
+        "wgs84Centroid": [
+          -4.27734,
+          53.14189
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            247773.6,
+            362953.9
+          ],
+          [
+            247772.9,
+            362951.5
+          ],
+          [
+            247772.5,
+            362950.1
+          ],
+          [
+            247772.1,
+            362948.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1509935117,
+        "name": "Ffordd Llanberis",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4911 6274",
+        "wgs84Centroid": [
+          -4.25721,
+          53.14043
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249226.3,
+            362862.6
+          ],
+          [
+            249218,
+            362850.3
+          ],
+          [
+            249207,
+            362831.3
+          ],
+          [
+            249195.5,
+            362812
+          ],
+          [
+            249181.7,
+            362794.7
+          ],
+          [
+            249158.7,
+            362773.3
+          ],
+          [
+            249132.1,
+            362754.1
+          ],
+          [
+            249113.3,
+            362745.1
+          ],
+          [
+            249105,
+            362741.8
+          ],
+          [
+            249082.1,
+            362732.8
+          ],
+          [
+            249058.3,
+            362722.8
+          ],
+          [
+            249038.8,
+            362713.3
+          ],
+          [
+            249027.3,
+            362706
+          ],
+          [
+            249018.1,
+            362699.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1560167029,
+        "name": "Poolside",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4805 6275",
+        "wgs84Centroid": [
+          -4.27298,
+          53.14024
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248065.5,
+            362755.3
+          ],
+          [
+            248062.6,
+            362756.1
+          ],
+          [
+            248058.3,
+            362757.2
+          ],
+          [
+            248012.5,
+            362770.2
+          ],
+          [
+            248002,
+            362773.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1584959820,
+        "name": "Poolside",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4806 6275",
+        "wgs84Centroid": [
+          -4.27287,
+          53.14022
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248094.8,
+            362748.3
+          ],
+          [
+            248065.5,
+            362755.3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1584959822,
+        "name": "Saint David's Roundabout",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4815 6318",
+        "wgs84Centroid": [
+          -4.27178,
+          53.1441
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248146.8,
+            363184.9
+          ],
+          [
+            248152.1,
+            363184.3
+          ],
+          [
+            248167.5,
+            363177.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1584959823,
+        "name": "Saint David's Roundabout",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4813 6317",
+        "wgs84Centroid": [
+          -4.27207,
+          53.14404
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248127,
+            363151
+          ],
+          [
+            248125.3,
+            363157.8
+          ],
+          [
+            248125.2,
+            363164.7
+          ],
+          [
+            248129.1,
+            363174.2
+          ],
+          [
+            248132.4,
+            363178.3
+          ],
+          [
+            248136.5,
+            363181.8
+          ],
+          [
+            248141,
+            363184.1
+          ],
+          [
+            248146.8,
+            363184.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1584959824,
+        "name": "Saint David's Roundabout",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4814 6313",
+        "wgs84Centroid": [
+          -4.2719,
+          53.14368
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248167.7,
+            363136.6
+          ],
+          [
+            248159.1,
+            363135.3
+          ],
+          [
+            248149.5,
+            363136.7
+          ],
+          [
+            248142.7,
+            363138.1
+          ],
+          [
+            248139,
+            363139.5
+          ],
+          [
+            248131.7,
+            363145.2
+          ],
+          [
+            248127,
+            363151
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 43242074,
+        "name": "Waunfawr Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 5022 6162",
+        "wgs84Centroid": [
+          -4.24011,
+          53.13068
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250363.1,
+            361554.8
+          ],
+          [
+            250293.9,
+            361589.5
+          ],
+          [
+            250223.3,
+            361624.2
+          ],
+          [
+            250209.1,
+            361634.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 43242076,
+        "name": "A4085",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 5061 6140",
+        "wgs84Centroid": [
+          -4.23409,
+          53.12886
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250454.6,
+            361512.7
+          ],
+          [
+            250580,
+            361437
+          ],
+          [
+            250619.5,
+            361409.3
+          ],
+          [
+            250667.9,
+            361361.8
+          ],
+          [
+            250831,
+            361195.3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 114145887,
+        "name": "Llanbeblig Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4889 6214",
+        "wgs84Centroid": [
+          -4.26021,
+          53.13501
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249039.2,
+            362106.5
+          ],
+          [
+            249015.5,
+            362111.7
+          ],
+          [
+            248952.7,
+            362125.8
+          ],
+          [
+            248947.4,
+            362127.5
+          ],
+          [
+            248893.5,
+            362148.1
+          ],
+          [
+            248835.5,
+            362177.6
+          ],
+          [
+            248777.3,
+            362213.5
+          ],
+          [
+            248732.2,
+            362243.9
+          ],
+          [
+            248703.5,
+            362263.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 114146853,
+        "name": "Llanbeblig Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4924 6206",
+        "wgs84Centroid": [
+          -4.25493,
+          53.13437
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249254.9,
+            362063.9
+          ],
+          [
+            249244.7,
+            362066
+          ],
+          [
+            249235,
+            362067.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 122545610,
+        "name": "Waunfawr Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4967 6191",
+        "wgs84Centroid": [
+          -4.24848,
+          53.13309
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249845.7,
+            361856.7
+          ],
+          [
+            249839.7,
+            361859.5
+          ],
+          [
+            249817,
+            361864.7
+          ],
+          [
+            249793.8,
+            361868.1
+          ],
+          [
+            249767.2,
+            361872.1
+          ],
+          [
+            249738.6,
+            361881
+          ],
+          [
+            249725.6,
+            361885.9
+          ],
+          [
+            249709.8,
+            361891.8
+          ],
+          [
+            249671.9,
+            361910.8
+          ],
+          [
+            249631,
+            361933.8
+          ],
+          [
+            249623,
+            361938.3
+          ],
+          [
+            249562.8,
+            361965.7
+          ],
+          [
+            249479.2,
+            361996.9
+          ],
+          [
+            249467.1,
+            362001.4
+          ],
+          [
+            249430,
+            362015.3
+          ],
+          [
+            249372.8,
+            362034.1
+          ],
+          [
+            249333,
+            362045.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 137328288,
+        "name": "tertiary",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 5072 6251",
+        "wgs84Centroid": [
+          -4.23297,
+          53.13882
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            251324.8,
+            363141.6
+          ],
+          [
+            251321.7,
+            363126.2
+          ],
+          [
+            251319.9,
+            363117
+          ],
+          [
+            251313.1,
+            363087.5
+          ],
+          [
+            251309.5,
+            363073.9
+          ],
+          [
+            251304.1,
+            363061.1
+          ],
+          [
+            251297.8,
+            363051.4
+          ],
+          [
+            251294,
+            363047
+          ],
+          [
+            251284.7,
+            363039.1
+          ],
+          [
+            251264.3,
+            363024.8
+          ],
+          [
+            251232.5,
+            363002.7
+          ],
+          [
+            251223.7,
+            362996.6
+          ],
+          [
+            251214.1,
+            362989.4
+          ],
+          [
+            251208.2,
+            362985
+          ],
+          [
+            251191.1,
+            362970.9
+          ],
+          [
+            251164.1,
+            362944.9
+          ],
+          [
+            251105.9,
+            362881.1
+          ],
+          [
+            251080.1,
+            362847.6
+          ],
+          [
+            251066.1,
+            362827.7
+          ],
+          [
+            251055.5,
+            362812.4
+          ],
+          [
+            251042,
+            362795.4
+          ],
+          [
+            251027.2,
+            362779.5
+          ],
+          [
+            251014.5,
+            362767.5
+          ],
+          [
+            251011.1,
+            362764.3
+          ],
+          [
+            250957.1,
+            362719.9
+          ],
+          [
+            250881.2,
+            362660.3
+          ],
+          [
+            250788,
+            362584.2
+          ],
+          [
+            250755.7,
+            362553
+          ],
+          [
+            250741.8,
+            362535.1
+          ],
+          [
+            250728.8,
+            362515.7
+          ],
+          [
+            250706.3,
+            362475.7
+          ],
+          [
+            250686.8,
+            362436.1
+          ],
+          [
+            250665.7,
+            362397.1
+          ],
+          [
+            250643.1,
+            362359.5
+          ],
+          [
+            250630.5,
+            362342.1
+          ],
+          [
+            250608.1,
+            362313
+          ],
+          [
+            250604.3,
+            362308
+          ],
+          [
+            250589.1,
+            362290.5
+          ],
+          [
+            250581.2,
+            362282.6
+          ],
+          [
+            250559,
+            362260.2
+          ],
+          [
+            250510.8,
+            362214.9
+          ],
+          [
+            250495.3,
+            362198.4
+          ],
+          [
+            250465.8,
+            362164.8
+          ],
+          [
+            250441.1,
+            362129.7
+          ],
+          [
+            250421.9,
+            362095.7
+          ],
+          [
+            250414,
+            362077.4
+          ],
+          [
+            250404.3,
+            362051.4
+          ],
+          [
+            250397.6,
+            362028.7
+          ],
+          [
+            250396,
+            361959.3
+          ],
+          [
+            250410.7,
+            361900.1
+          ],
+          [
+            250434.1,
+            361844.2
+          ],
+          [
+            250457.2,
+            361779
+          ],
+          [
+            250459.2,
+            361760.1
+          ],
+          [
+            250461.8,
+            361735.6
+          ],
+          [
+            250460.4,
+            361697.9
+          ],
+          [
+            250451.6,
+            361650.2
+          ],
+          [
+            250438.3,
+            361611.8
+          ],
+          [
+            250423.9,
+            361587.3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 137328290,
+        "name": "tertiary",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 5026 6189",
+        "wgs84Centroid": [
+          -4.23959,
+          53.13312
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250397.6,
+            362028.7
+          ],
+          [
+            250384.6,
+            362029
+          ],
+          [
+            250371.3,
+            362021.2
+          ],
+          [
+            250337,
+            361985.4
+          ],
+          [
+            250319.9,
+            361969.3
+          ],
+          [
+            250298.8,
+            361940.5
+          ],
+          [
+            250285.6,
+            361922.4
+          ],
+          [
+            250266.6,
+            361894.6
+          ],
+          [
+            250257.5,
+            361879.4
+          ],
+          [
+            250237.1,
+            361851.4
+          ],
+          [
+            250215.3,
+            361827.6
+          ],
+          [
+            250182.5,
+            361801.1
+          ],
+          [
+            250172.8,
+            361794.7
+          ],
+          [
+            250145.3,
+            361772.8
+          ],
+          [
+            250130.1,
+            361757.3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 137329231,
+        "name": "tertiary",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 5042 6157",
+        "wgs84Centroid": [
+          -4.23709,
+          53.13025
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250423.9,
+            361587.3
+          ],
+          [
+            250424.1,
+            361570.8
+          ],
+          [
+            250430.8,
+            361549.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 137329232,
+        "name": "Waunfawr Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 5038 6155",
+        "wgs84Centroid": [
+          -4.23766,
+          53.1301
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250363.1,
+            361554.8
+          ],
+          [
+            250385.4,
+            361555.5
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 137329235,
+        "name": "tertiary",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 5037 6148",
+        "wgs84Centroid": [
+          -4.23771,
+          53.12947
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250418.2,
+            361511.5
+          ],
+          [
+            250379.7,
+            361485.1
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 137329237,
+        "name": "Waunfawr Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 5036 6155",
+        "wgs84Centroid": [
+          -4.23799,
+          53.13009
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250378.8,
+            361530.2
+          ],
+          [
+            250363.1,
+            361554.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 137329239,
+        "name": "tertiary",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 5038 6149",
+        "wgs84Centroid": [
+          -4.23764,
+          53.12959
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250379.7,
+            361485.1
+          ],
+          [
+            250384.9,
+            361498.8
+          ],
+          [
+            250386.6,
+            361516.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 137329240,
+        "name": "A4085",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 5043 6151",
+        "wgs84Centroid": [
+          -4.23684,
+          53.12976
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250454.6,
+            361512.7
+          ],
+          [
+            250438.8,
+            361515.4
+          ],
+          [
+            250424.5,
+            361515.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 137329244,
+        "name": "tertiary",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 5042 6158",
+        "wgs84Centroid": [
+          -4.2371,
+          53.1304
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250392.9,
+            361561.4
+          ],
+          [
+            250423.9,
+            361587.3
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 137329245,
+        "name": "primary",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 5042 6151",
+        "wgs84Centroid": [
+          -4.23705,
+          53.12976
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250388.9,
+            361558.8
+          ],
+          [
+            250392.9,
+            361561.4
+          ],
+          [
+            250401.2,
+            361564.2
+          ],
+          [
+            250410,
+            361564.3
+          ],
+          [
+            250418.3,
+            361561.8
+          ],
+          [
+            250425.5,
+            361556.8
+          ],
+          [
+            250430.8,
+            361549.8
+          ],
+          [
+            250432.8,
+            361545.1
+          ],
+          [
+            250433.8,
+            361540.1
+          ],
+          [
+            250433.8,
+            361533.3
+          ],
+          [
+            250432.2,
+            361526.7
+          ],
+          [
+            250429,
+            361520.7
+          ],
+          [
+            250424.5,
+            361515.6
+          ],
+          [
+            250418.2,
+            361511.5
+          ],
+          [
+            250410.1,
+            361509.1
+          ],
+          [
+            250401.6,
+            361509.1
+          ],
+          [
+            250393.5,
+            361511.7
+          ],
+          [
+            250386.6,
+            361516.6
+          ],
+          [
+            250381.7,
+            361522.8
+          ],
+          [
+            250378.8,
+            361530.2
+          ],
+          [
+            250378.1,
+            361536.9
+          ],
+          [
+            250378.9,
+            361543.7
+          ],
+          [
+            250381.4,
+            361550
+          ],
+          [
+            250385.4,
+            361555.5
+          ],
+          [
+            250388.9,
+            361558.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 137329477,
+        "name": "A4085",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 5045 6151",
+        "wgs84Centroid": [
+          -4.2366,
+          53.12974
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250433.8,
+            361540.1
+          ],
+          [
+            250454.6,
+            361512.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 137331800,
+        "name": "tertiary",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 4973 6109",
+        "wgs84Centroid": [
+          -4.24721,
+          53.12581
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250379.7,
+            361485.1
+          ],
+          [
+            250362.3,
+            361469.7
+          ],
+          [
+            250355.6,
+            361463.8
+          ],
+          [
+            250294.6,
+            361414.7
+          ],
+          [
+            250246.1,
+            361375.7
+          ],
+          [
+            250191.8,
+            361330.9
+          ],
+          [
+            250137.5,
+            361286.1
+          ],
+          [
+            250076.2,
+            361238.8
+          ],
+          [
+            250059.7,
+            361226
+          ],
+          [
+            250017.2,
+            361199.4
+          ],
+          [
+            249995.4,
+            361187
+          ],
+          [
+            249950.2,
+            361164.2
+          ],
+          [
+            249900.7,
+            361144
+          ],
+          [
+            249847.3,
+            361128
+          ],
+          [
+            249731,
+            361098.2
+          ],
+          [
+            249662.2,
+            361080.6
+          ],
+          [
+            249612.5,
+            361063.8
+          ],
+          [
+            249565,
+            361044.1
+          ],
+          [
+            249518.4,
+            361020.9
+          ],
+          [
+            249496.2,
+            361007.9
+          ],
+          [
+            249454.4,
+            360979.4
+          ],
+          [
+            249430.3,
+            360960.2
+          ],
+          [
+            249414.6,
+            360947.8
+          ],
+          [
+            249340.9,
+            360886.4
+          ],
+          [
+            249318,
+            360867.3
+          ],
+          [
+            249265.5,
+            360818.8
+          ],
+          [
+            249252.5,
+            360805.5
+          ],
+          [
+            249239.4,
+            360790.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 264087540,
+        "name": "Ffordd Llanberis",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4873 6276",
+        "wgs84Centroid": [
+          -4.26288,
+          53.14048
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            248980.4,
+            362673.9
+          ],
+          [
+            248963,
+            362664.7
+          ],
+          [
+            248937.1,
+            362653.8
+          ],
+          [
+            248925.3,
+            362649.7
+          ],
+          [
+            248914.2,
+            362647.2
+          ],
+          [
+            248908.7,
+            362647
+          ],
+          [
+            248891.3,
+            362646.9
+          ],
+          [
+            248867.5,
+            362648.5
+          ],
+          [
+            248851.9,
+            362651.4
+          ],
+          [
+            248839.3,
+            362654.9
+          ],
+          [
+            248829.2,
+            362658.9
+          ],
+          [
+            248820.5,
+            362662.8
+          ],
+          [
+            248811.9,
+            362667.7
+          ],
+          [
+            248802.2,
+            362675.5
+          ],
+          [
+            248795.6,
+            362681.7
+          ],
+          [
+            248788.4,
+            362691.4
+          ],
+          [
+            248783.9,
+            362698.8
+          ],
+          [
+            248773.1,
+            362714.3
+          ],
+          [
+            248751.2,
+            362744.6
+          ],
+          [
+            248746.8,
+            362749.9
+          ],
+          [
+            248741.4,
+            362756.3
+          ],
+          [
+            248734.2,
+            362762.5
+          ],
+          [
+            248726.2,
+            362767.3
+          ],
+          [
+            248722.6,
+            362768
+          ],
+          [
+            248712.1,
+            362770.2
+          ],
+          [
+            248690.6,
+            362773.4
+          ],
+          [
+            248679.6,
+            362775.1
+          ],
+          [
+            248668.4,
+            362776
+          ],
+          [
+            248663.7,
+            362776.3
+          ],
+          [
+            248640.9,
+            362778
+          ],
+          [
+            248627.4,
+            362778.8
+          ],
+          [
+            248618.2,
+            362779.5
+          ],
+          [
+            248608.8,
+            362780.2
+          ],
+          [
+            248583.3,
+            362782.4
+          ],
+          [
+            248580.8,
+            362782.8
+          ],
+          [
+            248565.9,
+            362786.1
+          ],
+          [
+            248555.3,
+            362789.4
+          ],
+          [
+            248542,
+            362794.9
+          ],
+          [
+            248531,
+            362800.2
+          ],
+          [
+            248514.6,
+            362809.2
+          ],
+          [
+            248509,
+            362812.8
+          ],
+          [
+            248490.4,
+            362828
+          ],
+          [
+            248476.7,
+            362841.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 296110102,
+        "name": "Llanbeblig Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4906 6210",
+        "wgs84Centroid": [
+          -4.25757,
+          53.13463
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249138.8,
+            362086.8
+          ],
+          [
+            249069.3,
+            362100.5
+          ],
+          [
+            249039.2,
+            362106.5
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 296110108,
+        "name": "Llanbeblig Road",
+        "kind": "highway:primary",
+        "bridge": "yes",
+        "bngRef": "SH 4917 6207",
+        "wgs84Centroid": [
+          -4.25598,
+          53.13447
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249235,
+            362067.9
+          ],
+          [
+            249174.6,
+            362079.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 333464345,
+        "name": "Waunfawr Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4995 6180",
+        "wgs84Centroid": [
+          -4.24422,
+          53.13224
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250071.3,
+            361744.4
+          ],
+          [
+            250041.6,
+            361763.5
+          ],
+          [
+            249998.5,
+            361785.8
+          ],
+          [
+            249953.4,
+            361806.4
+          ],
+          [
+            249942.3,
+            361811.5
+          ],
+          [
+            249905,
+            361828.6
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 333464350,
+        "name": "Waunfawr Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 5012 6170",
+        "wgs84Centroid": [
+          -4.24166,
+          53.1314
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250209.1,
+            361634.6
+          ],
+          [
+            250156.9,
+            361677.4
+          ],
+          [
+            250137.6,
+            361694.6
+          ],
+          [
+            250122.2,
+            361707.5
+          ],
+          [
+            250101.7,
+            361723.2
+          ],
+          [
+            250071.3,
+            361744.4
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1016539458,
+        "name": "Caernarvon to Llanberis Line",
+        "kind": "railway:abandoned",
+        "bridge": "yes",
+        "bngRef": "SH 5031 6253",
+        "wgs84Centroid": [
+          -4.23918,
+          53.13889
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250299.3,
+            362508.5
+          ],
+          [
+            250313.7,
+            362536.1
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1016539459,
+        "name": "Caernarvon to Llanberis Line",
+        "kind": "railway:abandoned",
+        "bridge": null,
+        "bngRef": "SH 5037 6270",
+        "wgs84Centroid": [
+          -4.23834,
+          53.14041
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250313.7,
+            362536.1
+          ],
+          [
+            250339.5,
+            362597.7
+          ],
+          [
+            250363.3,
+            362674.1
+          ],
+          [
+            250375.4,
+            362702.8
+          ],
+          [
+            250438.3,
+            362794.9
+          ],
+          [
+            250457.7,
+            362815.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1033200683,
+        "name": "Waunfawr Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4927 6205",
+        "wgs84Centroid": [
+          -4.2545,
+          53.13432
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249308.9,
+            362051.2
+          ],
+          [
+            249273.2,
+            362059.6
+          ],
+          [
+            249254.9,
+            362063.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1033200684,
+        "name": "Waunfawr Road",
+        "kind": "highway:primary",
+        "bridge": "yes",
+        "bngRef": "SH 4930 6205",
+        "wgs84Centroid": [
+          -4.25397,
+          53.13425
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249333,
+            362045.7
+          ],
+          [
+            249308.9,
+            362051.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1214640413,
+        "name": "Llanbeblig Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4913 6208",
+        "wgs84Centroid": [
+          -4.25652,
+          53.13453
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249174.6,
+            362079.8
+          ],
+          [
+            249138.8,
+            362086.8
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1214645294,
+        "name": "Waunfawr Road",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4984 6185",
+        "wgs84Centroid": [
+          -4.24586,
+          53.13266
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249905,
+            361828.6
+          ],
+          [
+            249845.7,
+            361856.7
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1214645295,
+        "name": "tertiary",
+        "kind": "highway:tertiary",
+        "bridge": null,
+        "bngRef": "SH 5011 6174",
+        "wgs84Centroid": [
+          -4.24172,
+          53.13174
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            250130.1,
+            361757.3
+          ],
+          [
+            250119.3,
+            361745.9
+          ],
+          [
+            250101.7,
+            361723.2
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1229897876,
+        "name": "Ffordd Llanberis",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4900 6268",
+        "wgs84Centroid": [
+          -4.2588,
+          53.1399
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249018.1,
+            362699.2
+          ],
+          [
+            249005.7,
+            362689.9
+          ],
+          [
+            249005.1,
+            362689.5
+          ],
+          [
+            248993.5,
+            362681.6
+          ],
+          [
+            248980.4,
+            362673.9
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osmId": 1509935117,
+        "name": "Ffordd Llanberis",
+        "kind": "highway:primary",
+        "bridge": null,
+        "bngRef": "SH 4911 6274",
+        "wgs84Centroid": [
+          -4.25721,
+          53.14043
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            249226.3,
+            362862.6
+          ],
+          [
+            249218,
+            362850.3
+          ],
+          [
+            249207,
+            362831.3
+          ],
+          [
+            249195.5,
+            362812
+          ],
+          [
+            249181.7,
+            362794.7
+          ],
+          [
+            249158.7,
+            362773.3
+          ],
+          [
+            249132.1,
+            362754.1
+          ],
+          [
+            249113.3,
+            362745.1
+          ],
+          [
+            249105,
+            362741.8
+          ],
+          [
+            249082.1,
+            362732.8
+          ],
+          [
+            249058.3,
+            362722.8
+          ],
+          [
+            249038.8,
+            362713.3
+          ],
+          [
+            249027.3,
+            362706
+          ],
+          [
+            249018.1,
+            362699.2
+          ]
+        ]
+      }
+    }
+  ]
+}

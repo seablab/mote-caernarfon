@@ -8,6 +8,8 @@ import type { Scene } from '../scene/scene.ts';
 import type { Gpu } from './device.ts';
 import { Records, structLayout } from './layout.ts';
 import { bind, computeProgram, shaderModule, shaderText } from './programs.ts';
+import type { InstancedPropRenderer } from './instancedProps.ts';
+import type { PropRenderer } from './props.ts';
 
 const text = shaderText('chart');
 const constant = (name: string): number => Number(new RegExp(`const ${name}\\s*=\\s*([\\d.]+)`).exec(text)![1]);
@@ -184,6 +186,9 @@ export class Charts {
 
     /** All charts are of another world now. */
     forget(): void { this.charts.fill(null); this.was.fill(null); this.bornFade.fill(false); this.retiringSun.length = 0; this.groups = null; }
+
+    /** Mark all charts stale so they redraw cleanly with updated props without detaching bind groups. */
+    invalidate(): void { this.charts.fill(null); this.was.fill(null); this.bornFade.fill(false); this.retiringSun.length = 0; }
 
     /** Chooses the charts of this frame. `deep`: how far the nearest ground is, metres. `made`: bricks the ground has made. */
     plan(eye: Vec3, sun: Vec3, deep: number, made = 0): void {
@@ -392,7 +397,7 @@ export class Charts {
         this.drawnAt[k] = this.turn + 1 - shown * this.fadeOf[k]!;
     }
 
-    draw(encoder: GPUCommandEncoder, pages: number, named: (label: string) => GPUComputePassDescriptor): void {
+    draw(encoder: GPUCommandEncoder, pages: number, named: (label: string) => GPUComputePassDescriptor, props?: PropRenderer, instanced?: InstancedPropRenderer): void {
         const { programs: p, groups: g, dueNow: due } = this;
         if (!p || !g || due.sun.length + due.top.length + this.retiringSun.length === 0) return;
         // What a chart held before it is drawn anew: it is shown a little longer, from the second half of the layers.
@@ -426,12 +431,25 @@ export class Charts {
         cut.setPipeline(p.splat);
         cut.setBindGroup(0, g.splat);
         cut.dispatchWorkgroupsIndirect(this.work, 0);
-        if (due.sun.length > 0) {
+        if (due.sun.length > 0 && (props?.hasShadowCasters() || instanced?.hasShadowCasters())) {
+            cut.end();
+            for (const i of due.sun) {
+                if (props?.hasShadowCasters()) props.drawShadowIntoChart(encoder, i, this.uniform, this.heights, g.rooms[i]!);
+                if (instanced?.hasShadowCasters()) instanced.drawShadowIntoChart(encoder, i, this.uniform, this.heights, g.rooms[i]!);
+            }
+            const post = encoder.beginComputePass(named('charts'));
             const across = SUN_SIZE / TILE / 8;
-            run(cut, p.each, g.each, across, across, due.sun.length);
-            run(cut, p.spread, g.spread, across, across, due.sun.length);
+            run(post, p.each, g.each, across, across, due.sun.length);
+            run(post, p.spread, g.spread, across, across, due.sun.length);
+            post.end();
+        } else {
+            if (due.sun.length > 0) {
+                const across = SUN_SIZE / TILE / 8;
+                run(cut, p.each, g.each, across, across, due.sun.length);
+                run(cut, p.spread, g.spread, across, across, due.sun.length);
+            }
+            cut.end();
         }
-        cut.end();
         due.sun.forEach((i) => {
             const pass = encoder.beginRenderPass({
                 ...named('charts') as object, colorAttachments: [],

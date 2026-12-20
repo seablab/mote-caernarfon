@@ -13,6 +13,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "sync-assets": "node scripts/sync-aaa-assets.ts",
     "check": "tsc --noEmit && node scripts/check.ts",
     "bench": "node scripts/bench.ts"
   },

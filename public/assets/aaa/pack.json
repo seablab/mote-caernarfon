@@ -1,0 +1,548 @@
+{
+  "resolvedAt": "2026-12-20T02:45:28.400Z",
+  "items": {
+    "ground_beach": {
+      "id": "aerial_beach_02",
+      "provider": "polyhaven",
+      "kind": "texture",
+      "name": "Aerial Beach 02",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Rob Tuytel, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:25.663Z",
+      "urls": {
+        "displacement": "/api/tornus/assets/files/polyhaven/texture/aerial_beach_02/1k/displacement.jpg",
+        "normal": "/api/tornus/assets/files/polyhaven/texture/aerial_beach_02/1k/normal.jpg",
+        "roughness": "/api/tornus/assets/files/polyhaven/texture/aerial_beach_02/1k/roughness.jpg",
+        "ao": "/api/tornus/assets/files/polyhaven/texture/aerial_beach_02/1k/ao.jpg",
+        "diffuse": "/api/tornus/assets/files/polyhaven/texture/aerial_beach_02/1k/diffuse.jpg"
+      },
+      "files": [
+        "polyhaven/texture/aerial_beach_02/1k/displacement.jpg",
+        "polyhaven/texture/aerial_beach_02/1k/normal.jpg",
+        "polyhaven/texture/aerial_beach_02/1k/roughness.jpg",
+        "polyhaven/texture/aerial_beach_02/1k/ao.jpg",
+        "polyhaven/texture/aerial_beach_02/1k/diffuse.jpg"
+      ],
+      "totalBytes": 1010850
+    },
+    "ground_rock": {
+      "id": "aerial_ground_rock",
+      "provider": "polyhaven",
+      "kind": "texture",
+      "name": "Aerial Ground Rock",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Rob Tuytel, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:26.421Z",
+      "urls": {
+        "displacement": "/api/tornus/assets/files/polyhaven/texture/aerial_ground_rock/1k/displacement.jpg",
+        "ao": "/api/tornus/assets/files/polyhaven/texture/aerial_ground_rock/1k/ao.jpg",
+        "diffuse": "/api/tornus/assets/files/polyhaven/texture/aerial_ground_rock/1k/diffuse.jpg",
+        "roughness": "/api/tornus/assets/files/polyhaven/texture/aerial_ground_rock/1k/roughness.jpg",
+        "normal": "/api/tornus/assets/files/polyhaven/texture/aerial_ground_rock/1k/normal.jpg"
+      },
+      "files": [
+        "polyhaven/texture/aerial_ground_rock/1k/displacement.jpg",
+        "polyhaven/texture/aerial_ground_rock/1k/ao.jpg",
+        "polyhaven/texture/aerial_ground_rock/1k/diffuse.jpg",
+        "polyhaven/texture/aerial_ground_rock/1k/roughness.jpg",
+        "polyhaven/texture/aerial_ground_rock/1k/normal.jpg"
+      ],
+      "totalBytes": 2091244
+    },
+    "mat_sandstone": {
+      "id": "large_sandstone_blocks_01",
+      "provider": "polyhaven",
+      "kind": "texture",
+      "name": "Large Sandstone Blocks 01",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Rob Tuytel, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:27.339Z",
+      "urls": {
+        "displacement": "/api/tornus/assets/files/polyhaven/texture/large_sandstone_blocks_01/1k/displacement.jpg",
+        "ao": "/api/tornus/assets/files/polyhaven/texture/large_sandstone_blocks_01/1k/ao.jpg",
+        "roughness": "/api/tornus/assets/files/polyhaven/texture/large_sandstone_blocks_01/1k/roughness.jpg",
+        "diffuse": "/api/tornus/assets/files/polyhaven/texture/large_sandstone_blocks_01/1k/diffuse.jpg",
+        "normal": "/api/tornus/assets/files/polyhaven/texture/large_sandstone_blocks_01/1k/normal.jpg"
+      },
+      "files": [
+        "polyhaven/texture/large_sandstone_blocks_01/1k/displacement.jpg",
+        "polyhaven/texture/large_sandstone_blocks_01/1k/ao.jpg",
+        "polyhaven/texture/large_sandstone_blocks_01/1k/roughness.jpg",
+        "polyhaven/texture/large_sandstone_blocks_01/1k/diffuse.jpg",
+        "polyhaven/texture/large_sandstone_blocks_01/1k/normal.jpg"
+      ],
+      "totalBytes": 2509324
+    },
+    "model_rock": {
+      "id": "rock_07",
+      "provider": "polyhaven",
+      "kind": "model",
+      "name": "Rock 07",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Jenelle van Heerden, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:27.497Z",
+      "urls": {
+        "gltf": "/api/tornus/assets/files/polyhaven/model/rock_07/1k/rock_07_1k.gltf"
+      },
+      "files": [
+        "polyhaven/model/rock_07/1k/rock_07_1k.gltf",
+        "polyhaven/model/rock_07/1k/rock_07.bin",
+        "polyhaven/model/rock_07/1k/textures/rock_07_arm_1k.jpg",
+        "polyhaven/model/rock_07/1k/textures/rock_07_diff_1k.jpg",
+        "polyhaven/model/rock_07/1k/textures/rock_07_nor_gl_1k.jpg"
+      ],
+      "totalBytes": 2184088
+    },
+    "model_sorrel": {
+      "id": "shrub_sorrel_01",
+      "provider": "polyhaven",
+      "kind": "model",
+      "name": "Shrub Sorrel 01",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Rico Cilliers, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:27.520Z",
+      "urls": {
+        "gltf": "/api/tornus/assets/files/polyhaven/model/shrub_sorrel_01/1k/shrub_sorrel_01_1k.gltf"
+      },
+      "files": [
+        "polyhaven/model/shrub_sorrel_01/1k/shrub_sorrel_01_1k.gltf",
+        "polyhaven/model/shrub_sorrel_01/1k/textures/shrub_sorrel_01_arm_1k.jpg",
+        "polyhaven/model/shrub_sorrel_01/1k/textures/shrub_sorrel_01_diff_1k.jpg",
+        "polyhaven/model/shrub_sorrel_01/1k/shrub_sorrel_01.bin",
+        "polyhaven/model/shrub_sorrel_01/1k/textures/shrub_sorrel_01_nor_gl_1k.jpg"
+      ],
+      "totalBytes": 1186333
+    },
+    "mat_limestone": {
+      "id": "castle_brick_02_white",
+      "provider": "polyhaven",
+      "kind": "texture",
+      "name": "Castle Brick 02 White",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Rob Tuytel, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:27.521Z",
+      "urls": {
+        "displacement": "/api/tornus/assets/files/polyhaven/texture/castle_brick_02_white/1k/displacement.jpg",
+        "roughness": "/api/tornus/assets/files/polyhaven/texture/castle_brick_02_white/1k/roughness.jpg",
+        "ao": "/api/tornus/assets/files/polyhaven/texture/castle_brick_02_white/1k/ao.jpg",
+        "diffuse": "/api/tornus/assets/files/polyhaven/texture/castle_brick_02_white/1k/diffuse.jpg",
+        "normal": "/api/tornus/assets/files/polyhaven/texture/castle_brick_02_white/1k/normal.jpg"
+      },
+      "files": [
+        "polyhaven/texture/castle_brick_02_white/1k/displacement.jpg",
+        "polyhaven/texture/castle_brick_02_white/1k/roughness.jpg",
+        "polyhaven/texture/castle_brick_02_white/1k/ao.jpg",
+        "polyhaven/texture/castle_brick_02_white/1k/diffuse.jpg",
+        "polyhaven/texture/castle_brick_02_white/1k/normal.jpg"
+      ],
+      "totalBytes": 2932904
+    },
+    "model_shrub": {
+      "id": "shrub_03",
+      "provider": "polyhaven",
+      "kind": "model",
+      "name": "Shrub 03",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Rico Cilliers, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:27.545Z",
+      "urls": {
+        "gltf": "/api/tornus/assets/files/polyhaven/model/shrub_03/1k/shrub_03_1k.gltf"
+      },
+      "files": [
+        "polyhaven/model/shrub_03/1k/shrub_03_1k.gltf",
+        "polyhaven/model/shrub_03/1k/shrub_03.bin",
+        "polyhaven/model/shrub_03/1k/textures/shrub_03_arm_1k.jpg",
+        "polyhaven/model/shrub_03/1k/textures/shrub_03_nor_gl_1k.jpg",
+        "polyhaven/model/shrub_03/1k/textures/shrub_03_diff_1k.jpg"
+      ],
+      "totalBytes": 1628793
+    },
+    "model_fern": {
+      "id": "fern_02",
+      "provider": "polyhaven",
+      "kind": "model",
+      "name": "Fern 02",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Rob Tuytel, Rico Cilliers, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:27.623Z",
+      "urls": {
+        "gltf": "/api/tornus/assets/files/polyhaven/model/fern_02/1k/fern_02_1k.gltf"
+      },
+      "files": [
+        "polyhaven/model/fern_02/1k/fern_02_1k.gltf",
+        "polyhaven/model/fern_02/1k/textures/fern_02_diff_1k.jpg",
+        "polyhaven/model/fern_02/1k/textures/fern_02_arm_1k.jpg",
+        "polyhaven/model/fern_02/1k/textures/fern_02_nor_gl_1k.jpg",
+        "polyhaven/model/fern_02/1k/fern_02.bin"
+      ],
+      "totalBytes": 1146361
+    },
+    "mat_wood_planks": {
+      "id": "brown_planks_05",
+      "provider": "polyhaven",
+      "kind": "texture",
+      "name": "Brown Planks 05",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Rob Tuytel, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:27.645Z",
+      "urls": {
+        "displacement": "/api/tornus/assets/files/polyhaven/texture/brown_planks_05/1k/displacement.jpg",
+        "roughness": "/api/tornus/assets/files/polyhaven/texture/brown_planks_05/1k/roughness.jpg",
+        "diffuse": "/api/tornus/assets/files/polyhaven/texture/brown_planks_05/1k/diffuse.jpg",
+        "ao": "/api/tornus/assets/files/polyhaven/texture/brown_planks_05/1k/ao.jpg",
+        "normal": "/api/tornus/assets/files/polyhaven/texture/brown_planks_05/1k/normal.jpg"
+      },
+      "files": [
+        "polyhaven/texture/brown_planks_05/1k/displacement.jpg",
+        "polyhaven/texture/brown_planks_05/1k/roughness.jpg",
+        "polyhaven/texture/brown_planks_05/1k/diffuse.jpg",
+        "polyhaven/texture/brown_planks_05/1k/ao.jpg",
+        "polyhaven/texture/brown_planks_05/1k/normal.jpg"
+      ],
+      "totalBytes": 1401554
+    },
+    "model_firepit": {
+      "id": "stone_fire_pit",
+      "provider": "polyhaven",
+      "kind": "model",
+      "name": "Stone Fire Pit",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Sebastian Platen, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:27.674Z",
+      "urls": {
+        "gltf": "/api/tornus/assets/files/polyhaven/model/stone_fire_pit/1k/stone_fire_pit_1k.gltf"
+      },
+      "files": [
+        "polyhaven/model/stone_fire_pit/1k/stone_fire_pit_1k.gltf",
+        "polyhaven/model/stone_fire_pit/1k/stone_fire_pit.bin",
+        "polyhaven/model/stone_fire_pit/1k/textures/stone_fire_pit_arm_1k.jpg",
+        "polyhaven/model/stone_fire_pit/1k/textures/stone_fire_pit_diff_1k.jpg",
+        "polyhaven/model/stone_fire_pit/1k/textures/stone_fire_pit_nor_gl_1k.jpg"
+      ],
+      "totalBytes": 2535945
+    },
+    "model_crate": {
+      "id": "wooden_crate_01",
+      "provider": "polyhaven",
+      "kind": "model",
+      "name": "Wooden Crate 01",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (James Ray Cock, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:27.745Z",
+      "urls": {
+        "gltf": "/api/tornus/assets/files/polyhaven/model/wooden_crate_01/1k/wooden_crate_01_1k.gltf"
+      },
+      "files": [
+        "polyhaven/model/wooden_crate_01/1k/wooden_crate_01_1k.gltf",
+        "polyhaven/model/wooden_crate_01/1k/textures/wooden_crate_01_diff_1k.jpg",
+        "polyhaven/model/wooden_crate_01/1k/textures/wooden_crate_01_nor_gl_1k.jpg",
+        "polyhaven/model/wooden_crate_01/1k/textures/wooden_crate_01_arm_1k.jpg",
+        "polyhaven/model/wooden_crate_01/1k/wooden_crate_01.bin"
+      ],
+      "totalBytes": 2277087
+    },
+    "ground_grass": {
+      "id": "leafy_grass",
+      "provider": "polyhaven",
+      "kind": "texture",
+      "name": "Leafy Grass",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Charlotte Baglioni, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:27.746Z",
+      "urls": {
+        "roughness": "/api/tornus/assets/files/polyhaven/texture/leafy_grass/1k/roughness.jpg",
+        "displacement": "/api/tornus/assets/files/polyhaven/texture/leafy_grass/1k/displacement.jpg",
+        "diffuse": "/api/tornus/assets/files/polyhaven/texture/leafy_grass/1k/diffuse.jpg",
+        "ao": "/api/tornus/assets/files/polyhaven/texture/leafy_grass/1k/ao.jpg",
+        "normal": "/api/tornus/assets/files/polyhaven/texture/leafy_grass/1k/normal.jpg"
+      },
+      "files": [
+        "polyhaven/texture/leafy_grass/1k/roughness.jpg",
+        "polyhaven/texture/leafy_grass/1k/displacement.jpg",
+        "polyhaven/texture/leafy_grass/1k/diffuse.jpg",
+        "polyhaven/texture/leafy_grass/1k/ao.jpg",
+        "polyhaven/texture/leafy_grass/1k/normal.jpg"
+      ],
+      "totalBytes": 4971885
+    },
+    "model_barrel": {
+      "id": "wine_barrel_01",
+      "provider": "polyhaven",
+      "kind": "model",
+      "name": "Wine Barrel 01",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (James Ray Cock, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:27.753Z",
+      "urls": {
+        "gltf": "/api/tornus/assets/files/polyhaven/model/wine_barrel_01/1k/wine_barrel_01_1k.gltf"
+      },
+      "files": [
+        "polyhaven/model/wine_barrel_01/1k/wine_barrel_01_1k.gltf",
+        "polyhaven/model/wine_barrel_01/1k/textures/wine_barrel_01_nor_gl_1k.jpg",
+        "polyhaven/model/wine_barrel_01/1k/textures/wine_barrel_01_arm_1k.jpg",
+        "polyhaven/model/wine_barrel_01/1k/textures/wine_barrel_01_diff_1k.jpg",
+        "polyhaven/model/wine_barrel_01/1k/wine_barrel_01.bin"
+      ],
+      "totalBytes": 924683
+    },
+    "model_lamp": {
+      "id": "street_lamp_02",
+      "provider": "polyhaven",
+      "kind": "model",
+      "name": "Street Lamp 02",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Josh Dean, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:27.786Z",
+      "urls": {
+        "gltf": "/api/tornus/assets/files/polyhaven/model/street_lamp_02/1k/street_lamp_02_1k.gltf"
+      },
+      "files": [
+        "polyhaven/model/street_lamp_02/1k/street_lamp_02_1k.gltf",
+        "polyhaven/model/street_lamp_02/1k/textures/street_lamp_02_diff_1k.jpg",
+        "polyhaven/model/street_lamp_02/1k/textures/street_lamp_02_arm_1k.jpg",
+        "polyhaven/model/street_lamp_02/1k/street_lamp_02.bin",
+        "polyhaven/model/street_lamp_02/1k/textures/street_lamp_02_nor_gl_1k.jpg"
+      ],
+      "totalBytes": 1870246
+    },
+    "mat_roman_stone": {
+      "id": "medieval_blocks_02",
+      "provider": "polyhaven",
+      "kind": "texture",
+      "name": "Medieval Blocks 02",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Rob Tuytel, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:27.899Z",
+      "urls": {
+        "displacement": "/api/tornus/assets/files/polyhaven/texture/medieval_blocks_02/1k/displacement.jpg",
+        "roughness": "/api/tornus/assets/files/polyhaven/texture/medieval_blocks_02/1k/roughness.jpg",
+        "ao": "/api/tornus/assets/files/polyhaven/texture/medieval_blocks_02/1k/ao.jpg",
+        "diffuse": "/api/tornus/assets/files/polyhaven/texture/medieval_blocks_02/1k/diffuse.jpg",
+        "normal": "/api/tornus/assets/files/polyhaven/texture/medieval_blocks_02/1k/normal.jpg"
+      },
+      "files": [
+        "polyhaven/texture/medieval_blocks_02/1k/displacement.jpg",
+        "polyhaven/texture/medieval_blocks_02/1k/roughness.jpg",
+        "polyhaven/texture/medieval_blocks_02/1k/ao.jpg",
+        "polyhaven/texture/medieval_blocks_02/1k/diffuse.jpg",
+        "polyhaven/texture/medieval_blocks_02/1k/normal.jpg"
+      ],
+      "totalBytes": 2812559
+    },
+    "ground_cobble": {
+      "id": "cobblestone_02",
+      "provider": "polyhaven",
+      "kind": "texture",
+      "name": "Cobblestone 02",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Amal Kumar, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:28.033Z",
+      "urls": {
+        "displacement": "/api/tornus/assets/files/polyhaven/texture/cobblestone_02/1k/displacement.jpg",
+        "roughness": "/api/tornus/assets/files/polyhaven/texture/cobblestone_02/1k/roughness.jpg",
+        "ao": "/api/tornus/assets/files/polyhaven/texture/cobblestone_02/1k/ao.jpg",
+        "normal": "/api/tornus/assets/files/polyhaven/texture/cobblestone_02/1k/normal.jpg",
+        "diffuse": "/api/tornus/assets/files/polyhaven/texture/cobblestone_02/1k/diffuse.jpg"
+      },
+      "files": [
+        "polyhaven/texture/cobblestone_02/1k/displacement.jpg",
+        "polyhaven/texture/cobblestone_02/1k/roughness.jpg",
+        "polyhaven/texture/cobblestone_02/1k/ao.jpg",
+        "polyhaven/texture/cobblestone_02/1k/normal.jpg",
+        "polyhaven/texture/cobblestone_02/1k/diffuse.jpg"
+      ],
+      "totalBytes": 3723635
+    },
+    "model_ship": {
+      "id": "dutch_ship_medium",
+      "provider": "polyhaven",
+      "kind": "model",
+      "name": "Dutch Ship Medium",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (James Ray Cock, Rico Cilliers, Nicolò Zubbini, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:28.049Z",
+      "urls": {
+        "gltf": "/api/tornus/assets/files/polyhaven/model/dutch_ship_medium/1k/dutch_ship_medium_1k.gltf"
+      },
+      "files": [
+        "polyhaven/model/dutch_ship_medium/1k/textures/dutch_ship_medium_sails_arm_1k.jpg",
+        "polyhaven/model/dutch_ship_medium/1k/textures/dutch_ship_medium_sails_diff_1k.jpg",
+        "polyhaven/model/dutch_ship_medium/1k/textures/dutch_ship_medium_rigging_arm_1k.jpg",
+        "polyhaven/model/dutch_ship_medium/1k/textures/dutch_ship_medium_hull_diff_1k.jpg",
+        "polyhaven/model/dutch_ship_medium/1k/textures/dutch_ship_medium_rigging_nor_gl_1k.jpg",
+        "polyhaven/model/dutch_ship_medium/1k/textures/dutch_ship_medium_hull_arm_1k.jpg",
+        "polyhaven/model/dutch_ship_medium/1k/textures/dutch_ship_medium_rigging_diff_1k.jpg",
+        "polyhaven/model/dutch_ship_medium/1k/textures/dutch_ship_medium_hull_nor_gl_1k.jpg",
+        "polyhaven/model/dutch_ship_medium/1k/textures/dutch_ship_medium_sails_nor_gl_1k.jpg",
+        "polyhaven/model/dutch_ship_medium/1k/dutch_ship_medium_1k.gltf",
+        "polyhaven/model/dutch_ship_medium/1k/dutch_ship_medium.bin"
+      ],
+      "totalBytes": 8735539
+    },
+    "mat_slate_roof": {
+      "id": "castle_wall_slates",
+      "provider": "polyhaven",
+      "kind": "texture",
+      "name": "Castle Wall Slates",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Rob Tuytel, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:28.092Z",
+      "urls": {
+        "displacement": "/api/tornus/assets/files/polyhaven/texture/castle_wall_slates/1k/displacement.jpg",
+        "diffuse": "/api/tornus/assets/files/polyhaven/texture/castle_wall_slates/1k/diffuse.jpg",
+        "roughness": "/api/tornus/assets/files/polyhaven/texture/castle_wall_slates/1k/roughness.jpg",
+        "ao": "/api/tornus/assets/files/polyhaven/texture/castle_wall_slates/1k/ao.jpg",
+        "normal": "/api/tornus/assets/files/polyhaven/texture/castle_wall_slates/1k/normal.jpg"
+      },
+      "files": [
+        "polyhaven/texture/castle_wall_slates/1k/displacement.jpg",
+        "polyhaven/texture/castle_wall_slates/1k/diffuse.jpg",
+        "polyhaven/texture/castle_wall_slates/1k/roughness.jpg",
+        "polyhaven/texture/castle_wall_slates/1k/ao.jpg",
+        "polyhaven/texture/castle_wall_slates/1k/normal.jpg"
+      ],
+      "totalBytes": 2849413
+    },
+    "ground_forest": {
+      "id": "leaves_forest_ground",
+      "provider": "polyhaven",
+      "kind": "texture",
+      "name": "Leaves Forest Ground",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Dario Barresi, Dimitrios Savva, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:28.175Z",
+      "urls": {
+        "roughness": "/api/tornus/assets/files/polyhaven/texture/leaves_forest_ground/1k/roughness.jpg",
+        "ao": "/api/tornus/assets/files/polyhaven/texture/leaves_forest_ground/1k/ao.jpg",
+        "displacement": "/api/tornus/assets/files/polyhaven/texture/leaves_forest_ground/1k/displacement.jpg",
+        "diffuse": "/api/tornus/assets/files/polyhaven/texture/leaves_forest_ground/1k/diffuse.jpg",
+        "normal": "/api/tornus/assets/files/polyhaven/texture/leaves_forest_ground/1k/normal.jpg"
+      },
+      "files": [
+        "polyhaven/texture/leaves_forest_ground/1k/roughness.jpg",
+        "polyhaven/texture/leaves_forest_ground/1k/ao.jpg",
+        "polyhaven/texture/leaves_forest_ground/1k/displacement.jpg",
+        "polyhaven/texture/leaves_forest_ground/1k/diffuse.jpg",
+        "polyhaven/texture/leaves_forest_ground/1k/normal.jpg"
+      ],
+      "totalBytes": 4519803
+    },
+    "mat_oak_bark": {
+      "id": "bark_brown_01",
+      "provider": "polyhaven",
+      "kind": "texture",
+      "name": "Bark Brown 01",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Rob Tuytel, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:28.177Z",
+      "urls": {
+        "displacement": "/api/tornus/assets/files/polyhaven/texture/bark_brown_01/1k/displacement.jpg",
+        "roughness": "/api/tornus/assets/files/polyhaven/texture/bark_brown_01/1k/roughness.jpg",
+        "ao": "/api/tornus/assets/files/polyhaven/texture/bark_brown_01/1k/ao.jpg",
+        "diffuse": "/api/tornus/assets/files/polyhaven/texture/bark_brown_01/1k/diffuse.jpg",
+        "normal": "/api/tornus/assets/files/polyhaven/texture/bark_brown_01/1k/normal.jpg"
+      },
+      "files": [
+        "polyhaven/texture/bark_brown_01/1k/displacement.jpg",
+        "polyhaven/texture/bark_brown_01/1k/roughness.jpg",
+        "polyhaven/texture/bark_brown_01/1k/ao.jpg",
+        "polyhaven/texture/bark_brown_01/1k/diffuse.jpg",
+        "polyhaven/texture/bark_brown_01/1k/normal.jpg"
+      ],
+      "totalBytes": 2882327
+    },
+    "mat_terracotta": {
+      "id": "clay_roof_tiles_02",
+      "provider": "polyhaven",
+      "kind": "texture",
+      "name": "Clay Roof Tiles 02",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Amal Kumar, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:28.373Z",
+      "urls": {
+        "displacement": "/api/tornus/assets/files/polyhaven/texture/clay_roof_tiles_02/1k/displacement.jpg",
+        "diffuse": "/api/tornus/assets/files/polyhaven/texture/clay_roof_tiles_02/1k/diffuse.jpg",
+        "ao": "/api/tornus/assets/files/polyhaven/texture/clay_roof_tiles_02/1k/ao.jpg",
+        "roughness": "/api/tornus/assets/files/polyhaven/texture/clay_roof_tiles_02/1k/roughness.jpg",
+        "normal": "/api/tornus/assets/files/polyhaven/texture/clay_roof_tiles_02/1k/normal.jpg"
+      },
+      "files": [
+        "polyhaven/texture/clay_roof_tiles_02/1k/displacement.jpg",
+        "polyhaven/texture/clay_roof_tiles_02/1k/diffuse.jpg",
+        "polyhaven/texture/clay_roof_tiles_02/1k/ao.jpg",
+        "polyhaven/texture/clay_roof_tiles_02/1k/roughness.jpg",
+        "polyhaven/texture/clay_roof_tiles_02/1k/normal.jpg"
+      ],
+      "totalBytes": 3156527
+    },
+    "mat_red_brick": {
+      "id": "castle_brick_02_red",
+      "provider": "polyhaven",
+      "kind": "texture",
+      "name": "Castle Brick 02 Red",
+      "resolution": "1k",
+      "license": "CC0 1.0",
+      "attribution": "Poly Haven (Rob Tuytel, CC0)",
+      "cached": false,
+      "resolvedAt": "2026-12-20T02:45:28.400Z",
+      "urls": {
+        "roughness": "/api/tornus/assets/files/polyhaven/texture/castle_brick_02_red/1k/roughness.jpg",
+        "displacement": "/api/tornus/assets/files/polyhaven/texture/castle_brick_02_red/1k/displacement.jpg",
+        "ao": "/api/tornus/assets/files/polyhaven/texture/castle_brick_02_red/1k/ao.jpg",
+        "diffuse": "/api/tornus/assets/files/polyhaven/texture/castle_brick_02_red/1k/diffuse.jpg",
+        "normal": "/api/tornus/assets/files/polyhaven/texture/castle_brick_02_red/1k/normal.jpg"
+      },
+      "files": [
+        "polyhaven/texture/castle_brick_02_red/1k/roughness.jpg",
+        "polyhaven/texture/castle_brick_02_red/1k/displacement.jpg",
+        "polyhaven/texture/castle_brick_02_red/1k/ao.jpg",
+        "polyhaven/texture/castle_brick_02_red/1k/diffuse.jpg",
+        "polyhaven/texture/castle_brick_02_red/1k/normal.jpg"
+      ],
+      "totalBytes": 2819990
+    }
+  },
+  "errors": {}
+}

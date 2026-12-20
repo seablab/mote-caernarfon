@@ -1,0 +1,115 @@
+{
+  "type": "FeatureCollection",
+  "name": "segontium_mithraeum_and_watchtowers_bng",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:EPSG::27700"
+    }
+  },
+  "metadata": {
+    "source": "ArcGIS Pro Feature-to-JSON Export — Segontium Archaeological Survey & Coastal Signal Chain (Boon 1959; Casey & Davies 1993)",
+    "crs": "EPSG:27700 (OSGB 1936 / British National Grid)",
+    "era": "roman_200ad",
+    "usage": "Drop this file into Tornus SPxF HUD dropper, then ask Tornus to stream it via /api/tornus/datasets/ and spawn the Mithraeum sanctuary, Hen Waliau storehouse, and Roman signal watchtower chain with golden viewshed sightlines!"
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "segontium_mithraeum",
+        "name": "Segontium Mithraeum Sanctuary (Boon 1959)",
+        "category": "temple",
+        "bngRef": "SH 4844 6260",
+        "dimensionsM": { "length": 14.6, "width": 6.5, "height": 4.4 },
+        "orientationRad": 0.62,
+        "notes": "Severan stone-and-timber Mithraic temple on marshy Cadnant terrace; sunken nave, twin dining podia, three sandstone altars to Mithras, warm torch braziers."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [248440, 362600]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "hen_waliau_compound",
+        "name": "Hen Waliau Roman Riverside Supply Compound",
+        "category": "fortification",
+        "bngRef": "SH 4815 6235",
+        "dimensionsM": { "length": 54.0, "width": 38.0, "height": 4.2 },
+        "orientationRad": -0.35,
+        "notes": "Mortared rubble walled storehouse overlooking the River Seiont tidal channel guarding seaborne grain deliveries."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [248150, 362350]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "watchtower_menai_mouth",
+        "name": "Roman Signal Watchtower — Menai Headland",
+        "category": "watchtower",
+        "bngRef": "SH 4778 6265",
+        "heightM": 11.5,
+        "signalTarget": "segontium_fort_nw_corner",
+        "notes": "Timber-and-stone coastal beacon tower overlooking the Menai Strait shipping channel before medieval Caernarfon Castle existed."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [247780, 362650]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "watchtower_seiont_ridge",
+        "name": "Roman Signal Watchtower — South Seiont Ridge",
+        "category": "watchtower",
+        "bngRef": "SH 4828 362110",
+        "heightM": 10.5,
+        "signalTarget": "segontium_fort_sw_corner",
+        "notes": "Hilltop signal post relaying sightings from the southern Foryd Bay & Clynnog approach across the Seiont gorge."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [248280, 362110]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "watchtower_snowdon_pass",
+        "name": "Roman Signal Watchtower — Llanbeblig East Spur",
+        "category": "watchtower",
+        "bngRef": "SH 4895 6238",
+        "heightM": 11.0,
+        "signalTarget": "segontium_fort_ne_corner",
+        "notes": "Eastern relay tower monitoring the Sarn Helen mountain corridor toward Dinorwig and Snowdonia."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [248950, 362380]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "signal_sightline_network",
+        "name": "Roman Optical Signal Sightline Corridor",
+        "category": "sightline",
+        "notes": "Inter-visible beacon relay chain linking Menai Headland -> Segontium HQ -> East Spur."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [247780, 362650],
+          [248520, 362410],
+          [248950, 362380]
+        ]
+      }
+    }
+  ]
+}

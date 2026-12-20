@@ -1,0 +1,46 @@
+{
+  "source": "Welsh Government National 1m LiDAR Composite DTM (DataMapWales wales_dtm_32bit_cog.tif, Open Government Licence)",
+  "crs": "OSGB36 / British National Grid|OSGB36|",
+  "minEasting": 247100,
+  "minNorthing": 361600,
+  "maxEasting": 249148,
+  "maxNorthing": 363648,
+  "sizeM": 2048,
+  "gridSize": 2048,
+  "pixelSizeM": 1,
+  "validLidarPixels": 4194304,
+  "waterBathymetryFilledPixels": 0,
+  "coveragePct": 100,
+  "downloadedCompressedMB": 6.28,
+  "elevationRangeM": {
+    "min": -2.65,
+    "max": 60.72
+  },
+  "landmarks": {
+    "caernarfonCastle": {
+      "bng": "SH 4778 6265",
+      "elevM": 9.84
+    },
+    "segontiumFort": {
+      "bng": "SH 4852 6241",
+      "elevM": 46.78
+    },
+    "seiontCrossing": {
+      "bng": "SH 4795 6246",
+      "elevM": -0.63
+    },
+    "slateQuay": {
+      "bng": "SH 4774 6252",
+      "elevM": 0.54
+    },
+    "walledTownCentre": {
+      "bng": "SH 4793 6273",
+      "elevM": 10.4
+    },
+    "segontiumVicus": {
+      "bng": "SH 4844 6260",
+      "elevM": 34.77
+    }
+  },
+  "generatedAt": "2026-12-20T01:43:41.617Z"
+}

@@ -3,12 +3,18 @@
  * this file stays short whatever the world holds.
  */
 import type { Vec3, View } from '../camera.ts';
+import { CAERNARFON_PATCH, DEM_EAST, DEM_NORTH, DEM_ORIGIN_AT, DEM_ORIGIN_REST, DEM_UP, bngToWgs84 } from '../gis/bng.ts';
+import { createEmptyGisResources, type GisGpuResources } from '../gis/terrainData.ts';
 import type { Scene } from '../scene/scene.ts';
 import { Air, exposureFor, hazeRange } from './air.ts';
 import { Charts } from './charts.ts';
 import type { Gpu } from './device.ts';
+import { InstancedPropRenderer } from './instancedProps.ts';
 import { Records, structLayout } from './layout.ts';
+import { createFallbackPbrResources, type PbrGpuResources } from './pbrAssets.ts';
 import { COMMON, bind, computeProgram, shaderModule } from './programs.ts';
+import { PropRenderer } from './props.ts';
+import { TerrainSurvey } from './survey.ts';
 import { PassTimer } from './timing.ts';
 import { Upscaler } from './upscaler.ts';
 import { MOST_FAMILIES, RADIUS } from '../world/ground.ts';
@@ -57,6 +63,15 @@ export interface Look {
      * the ground is the same whatever is drawn, and the upscaler gathers its detail over a few frames; at 0 it is made for
      * the pixels drawn, cheaper and as soft as a stretch. */
     shownDetail: number;
+    /** Real-world Caernarfon EPSG:27700 DEM terrain mode (false = stock procedural Earth). */
+    demMode: boolean;
+    /** Live era land-cover weights (0..1) applied instantaneously in shade.wgsl with zero rebuild flash. */
+    eraForest: number;
+    eraPasture: number;
+    eraUrban: number;
+    eraIndustrial: number;
+    /** 0..1 blend weight for draping real Esri World Imagery satellite orthophoto onto terrain (1.0 in 2026 Modern). */
+    eraOrtho: number;
 }
 
 export const DEFAULT_LOOK: Readonly<Look> = {
@@ -64,6 +79,7 @@ export const DEFAULT_LOOK: Readonly<Look> = {
     everything: false, showPages: false, magenta: false, closing: true, filter: true,
     slide: true, detail: 1.5, build: 384, pops: false, upscale: true, shownDetail: 1,
     plain: false, shadows: true, skyline: true, haze: 1, bounce: 1, exposure: 1,
+    demMode: false, eraForest: 0, eraPasture: 0, eraUrban: 0, eraIndustrial: 0, eraOrtho: 0,
 };
 
 /** Where rays look for the ground: down from `at`, and down along the way. */
@@ -187,9 +203,19 @@ export class Renderer {
     /** The last frame shown was smoothed over time: if not, the next starts a new history. */
     private upscaling = false;
     readonly air: Air;
+    /** Depth-composited physically-lit 3D spawned objects & structures. */
+    readonly props: PropRenderer;
+    /** GPU-instanced PBR glTF 2.0 hero models, alpha-card oak trees & 3D grass/foliage scatter. */
+    readonly instanced: InstancedPropRenderer;
+    /** Batch GPU octree terrain topology raycaster. */
+    readonly survey: TerrainSurvey;
     /** Made when a scene first stands in real light. Until then, empty ones. */
     charts: Charts;
     private charted = false;
+    private readonly fallbackGis: GisGpuResources;
+    private gis: GisGpuResources | null = null;
+    private readonly fallbackPbr: PbrGpuResources;
+    private pbr: PbrGpuResources | null = null;
 
     constructor(gpu: Gpu, format: GPUTextureFormat) {
         const { device } = gpu;
@@ -209,8 +235,32 @@ export class Renderer {
         this.backs = Array.from({ length: READBACKS }, () => ({ buffer: own('back', BACK_BYTES, MAP_READ | COPY_DST), busy: false }));
         this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
         this.air = new Air(gpu);
+        this.props = new PropRenderer(gpu);
+        this.instanced = new InstancedPropRenderer(gpu);
+        this.survey = new TerrainSurvey(gpu);
         this.charts = new Charts(gpu, false);
         this.upscaler = new Upscaler(gpu, format);
+        this.fallbackGis = createEmptyGisResources(gpu);
+        this.fallbackPbr = createFallbackPbrResources(gpu);
+    }
+
+    /** Attach real-world GIS GPU textures (DEM + land-cover mask) for shade.wgsl live land-cover rendering. */
+    setGis(gis: GisGpuResources | null): void {
+        this.gis = gis;
+        this.look.demMode = Boolean(gis?.enabled);
+        this.groups = null;
+    }
+
+    /** Attach real photographed CC0 PBR texture arrays (albedo/normal/ARM + foliage atlas) from Tornus AssetBridge. */
+    setPbr(pbr: PbrGpuResources | null): void {
+        this.pbr = pbr;
+        this.groups = null;
+        this.props.invalidateBindings();
+        this.instanced.invalidateBindings();
+    }
+
+    getPbr(): PbrGpuResources {
+        return this.pbr ?? this.fallbackPbr;
     }
 
     async setScene(scene: Scene): Promise<void> {
@@ -218,6 +268,9 @@ export class Renderer {
         if (!this.programs) {
             this.programs = await loadPrograms(this.gpu, this.format);
             await this.air.load(this.uniform);
+            await this.props.load();
+            await this.instanced.load();
+            await this.survey.load();
             await this.upscaler.load();
         }
         this.upscaler.forget();
@@ -229,6 +282,7 @@ export class Renderer {
         }
         this.charts.forget();
         if (scene.ground) this.charts.attach(scene, this.uniform);
+        this.survey.attach(scene, this.uniform);
         this.scene = scene;
         this.drawing?.destroy();
         this.sight?.destroy();
@@ -240,6 +294,8 @@ export class Renderer {
         });
         this.groups = null;
         this.shown = null;
+        this.props.invalidateBindings();
+        this.instanced.invalidateBindings();
     }
 
     /** The size drawn, and the size shown when that is larger: the upscaler makes up the difference. */
@@ -258,19 +314,23 @@ export class Renderer {
         const { STORAGE_BINDING, TEXTURE_BINDING, COPY_SRC, RENDER_ATTACHMENT } = GPUTextureUsage;
         const own = (label: string, format: GPUTextureFormat, usage: number): GPUTexture => device.createTexture({ label, size: [width, height], format, usage });
         this.picture = own('picture', 'rgba16float', STORAGE_BINDING | TEXTURE_BINDING | COPY_SRC);
-        this.smoothed = own('smoothed', 'rgba16float', STORAGE_BINDING | TEXTURE_BINDING | COPY_SRC);
+        this.smoothed = own('smoothed', 'rgba16float', STORAGE_BINDING | TEXTURE_BINDING | COPY_SRC | RENDER_ATTACHMENT);
         this.offsets = own('offsets', 'rg32uint', STORAGE_BINDING | TEXTURE_BINDING);
         this.hullDepth = own('hull', 'depth32float', RENDER_ATTACHMENT | TEXTURE_BINDING);
+        this.props.resize(width, height);
         this.before = null;
         this.popGroup = null;
         this.groups = null;
         this.shown = null;
+        this.props.invalidateBindings();
+        this.instanced.invalidateBindings();
     }
 
     private bindScene(p: Programs, scene: Scene): Groups {
         const { gpu, uniform, drawing, sight, blocks, wide, seen, picture, smoothed, offsets, hullDepth, meterBuffer: meter, heights } = this;
         if (!drawing || !sight || !seen || !picture || !smoothed || !offsets || !hullDepth) throw new Error('set a size before drawing');
         const solid = hullDepth.createView();
+        const pbr = this.pbr ?? this.fallbackPbr;
         const groups: Groups = {
             show: scene.attach?.({ uniform, drawing, blocks, sight }) ?? null,
             cut: bind(gpu, p.cut, uniform, scene.pages, drawing),
@@ -279,7 +339,8 @@ export class Renderer {
             splat: bind(gpu, p.splat, uniform, scene.pages, drawing, scene.place, scene.look, seen, solid, wide),
             wide: bind(gpu, p.wide, uniform, scene.pages, drawing, scene.table, scene.place, scene.look, wide, seen, solid),
             shade: bind(gpu, p.shade, uniform, seen, scene.look, picture.createView(), offsets.createView(), scene.pages, scene.place, solid, meter,
-                drawing, scene.table, sight, ...this.charts.looks, ...this.air.looks),
+                drawing, scene.table, sight, ...this.charts.looks, ...this.air.looks, (this.gis ?? this.fallbackGis).maskView,
+                pbr.albedoView, pbr.normalView, pbr.armView, pbr.sampler, (this.gis ?? this.fallbackGis).orthoView),
             filter: bind(gpu, p.filter, uniform, picture.createView(), offsets.createView(), smoothed.createView()),
         };
         if (scene.ground) {
@@ -351,6 +412,27 @@ export class Renderer {
         r.set('time', (performance.now() - this.began) / 1000);
         r.set('budget', Math.max(0, Math.min(MOST_FAMILIES, Math.round(look.build * this.share))));
         r.set('turn', this.turn);
+        r.set('dem_mode', look.demMode ? 1 : 0);
+        r.set('dem_origin_at', DEM_ORIGIN_AT);
+        r.set('dem_half', this.gis?.halfSizeM ?? CAERNARFON_PATCH.halfSizeM);
+        r.set('dem_origin_rest', DEM_ORIGIN_REST);
+        r.set('era_forest', look.eraForest);
+        r.set('dem_east', DEM_EAST);
+        r.set('era_pasture', look.eraPasture);
+        r.set('dem_north', DEM_NORTH);
+        r.set('era_urban', look.eraUrban);
+        r.set('dem_up', DEM_UP);
+        r.set('era_industrial', look.eraIndustrial);
+        r.set('lidar_min_m', this.gis?.lidarMinOffsetM ?? [0, 0]);
+        r.set('lidar_size_m', this.gis?.lidarSizeM ?? 0);
+        r.set('era_ortho', this.gis?.orthoEnabled ? look.eraOrtho : 0);
+        const centerWgs = bngToWgs84(
+            this.gis?.meta?.centerEasting ?? CAERNARFON_PATCH.centerEasting,
+            this.gis?.meta?.centerNorthing ?? CAERNARFON_PATCH.centerNorthing,
+        );
+        const lat0 = centerWgs.lat * (Math.PI / 180);
+        const lon0 = centerWgs.lon * (Math.PI / 180);
+        r.set('earth_trig', [Math.sin(lat0), Math.cos(lat0), Math.sin(lon0), Math.cos(lon0)]);
         this.gpu.device.queue.writeBuffer(this.uniform, 0, r.bytes);
     }
 
@@ -371,6 +453,7 @@ export class Renderer {
         // Ground made for the pixels drawn would be as soft shown larger as a stretch: no shift brings back a stone that was
         // never made. So it is made for the pixels shown, and each frame samples it at other places. Frames that are not
         // shown ask for the same, or the ground would change between them.
+        if ((this.props.consumeShadowsDirty() || this.instanced.consumeShadowsDirty()) && scene.ground) this.charts.invalidate();
         const finer = this.look.upscale ? Math.max(1, this.shownHeight / height) ** Math.min(1, Math.max(0, this.look.shownDetail)) : 1;
         this.write(view, scene, upscale ? this.upscaler.shift() : [0, 0], finer);
 
@@ -434,9 +517,13 @@ export class Renderer {
             one('filter', p.filter, groups.filter, ...tiles);
         };
 
+        // Prepare 3D props & GPU-instanced glTF/foliage batches BEFORE charts & main draw!
+        this.props.prepare(view);
+        this.instanced.prepare(view);
+
         // Light first, from the ground as it was drawn last. The pop meter then sees changes of detail only.
         if (scene.ground && !this.look.plain) {
-            this.charts.draw(encoder, scene.pageCount, named);
+            this.charts.draw(encoder, scene.pageCount, named, this.props, this.instanced);
             this.air.draw(encoder, this.look.haze, named);
         }
         // For the pop meter: the same camera, but still with the bricks and slides of the last frame.
@@ -450,10 +537,24 @@ export class Renderer {
             encoder.copyTextureToTexture({ texture: this.smoothed! }, { texture: this.before }, [width, height]);
         }
         scene.prepare?.(encoder, named, this.watch);
+        this.survey.dispatch(encoder, view.eye);
         draw(true);
         if (pops) {
             encoder.clearBuffer(this.steps);
             run('pop meter', p.pops, this.popGroup!, ...tiles);
+        }
+        if (this.props.list().length > 0 || this.instanced.hasBatches()) {
+            this.props.draw(
+                encoder,
+                timer.pass('props').timestampWrites,
+                this.uniform,
+                this.picture!,
+                this.smoothed!,
+                this.charts.looks,
+                this.air.looks,
+                this.pbr ?? this.fallbackPbr,
+                this.instanced,
+            );
         }
         if (upscale) this.upscaler.gather(encoder, named('upscale'), this.uniform, this.smoothed!, view, 0.5 * height / Math.tan(view.fov * 0.5), this.exposure);
         const back = this.watch || this.feet ? this.backs.find((b) => !b.busy) : undefined;
@@ -484,6 +585,7 @@ export class Renderer {
         }
         device.queue.submit([encoder.finish()]);
         timer.collect();
+        this.survey.submitted();
         scene.submitted?.();
         if (back) this.readBack(back, feet, pops);
     }

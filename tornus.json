@@ -1,0 +1,170 @@
+{
+  "name": "caernarfon-temporal-twin",
+  "description": "Caernarfon & Segontium 3-Era Real-Terrain GIS Temporal Twin (mote.gs WebGPU + Tornus Mode 2 + Dynamic SPxF)",
+  "mode": "wrap",
+  "defaultTier": "systems",
+  "capabilities": {
+    "renderer": "webgpu-custom",
+    "pbrTextures": true,
+    "gltfModels": true,
+    "gpuInstancing": true,
+    "foliageScatter": true,
+    "realTerrainDem": true,
+    "assetApiHint": "Use Tornus /api/tornus/assets/pack or /api/tornus/assets/resolve (Poly Haven + AmbientCG CC0) with src/gpu/pbrAssets.ts (13-layer texture_2d_array PBR) and src/gpu/instancedProps.ts (GPU-instanced glTF 2.0 + alpha-card foliage)."
+  },
+  "layers": {
+    "layer0_exclude": [
+      "node_modules/**",
+      "dist/**",
+      "scratch/**",
+      "assets/**",
+      "public/**",
+      "data/**",
+      ".tornus-datasets/**",
+      "scripts/**",
+      "src/check/**",
+      "src/bench/**",
+      "docs/log.md",
+      "package-lock.json",
+      "bench.html",
+      "check.html"
+    ],
+    "layer1_frozen": [
+      "package.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "tornus.json",
+      "AGENTS.md",
+      "README.md",
+      "docs/plan.md",
+      "src/gpu/device.ts",
+      "src/gpu/layout.ts",
+      "src/gpu/timing.ts",
+      "src/gpu/governor.ts",
+      "src/gpu/upscaler.ts",
+      "src/gpu/charts.ts",
+      "src/gpu/survey.ts",
+      "src/shaders/common.wgsl",
+      "src/shaders/survey.wgsl",
+      "src/shaders/props-shadow.wgsl",
+      "src/shaders/choose.wgsl",
+      "src/shaders/cut.wgsl",
+      "src/shaders/hull.wgsl",
+      "src/shaders/splat.wgsl",
+      "src/shaders/wide.wgsl",
+      "src/shaders/show.wgsl",
+      "src/shaders/filter.wgsl",
+      "src/shaders/upscale*.wgsl",
+      "src/shaders/sharpen.wgsl",
+      "src/shaders/present.wgsl",
+      "src/shaders/chart*.wgsl",
+      "src/shaders/check-*.wgsl",
+      "src/shaders/bench-*.wgsl",
+      "src/shaders/pops.wgsl",
+      "src/shaders/feet.wgsl",
+      "src/shaders/forest.wgsl"
+    ],
+    "layer2b_systems": [
+      "index.html",
+      "src/main.ts",
+      "src/camera.ts",
+      "src/panel.ts",
+      "src/temporalUi.ts",
+      "src/tornusBridge.ts",
+      "src/gis/bng.ts",
+      "src/gis/terrainData.ts",
+      "src/gpu/frame.ts",
+      "src/gpu/props.ts",
+      "src/gpu/pbrAssets.ts",
+      "src/gpu/gltfLoader.ts",
+      "src/gpu/instancedProps.ts",
+      "src/gpu/air.ts",
+      "src/gpu/programs.ts",
+      "src/world/ground.ts",
+      "src/world/walker.ts",
+      "src/world/meshKit.ts",
+      "src/world/foliageScatter.ts",
+      "src/world/topology.ts",
+      "src/world/water.ts",
+      "src/world/roads.ts",
+      "src/world/architecture.ts",
+      "src/shaders/refine.wgsl",
+      "src/shaders/emit.wgsl",
+      "src/shaders/gather.wgsl",
+      "src/shaders/shade.wgsl",
+      "src/shaders/sun.wgsl",
+      "src/shaders/dome.wgsl",
+      "src/shaders/light.wgsl",
+      "src/shaders/props.wgsl",
+      "src/shaders/instanced-props.wgsl"
+    ],
+    "layer2a_content": [
+      "src/world/spawns.ts",
+      "src/world/caernarfon.ts",
+      "src/world/scenarios.ts",
+      "src/world/day.ts",
+      "src/shaders/field.wgsl",
+      "src/shaders/skin.wgsl",
+      "src/shaders/stones.wgsl",
+      "src/shaders/air.wgsl",
+      "src/shaders/air-tables.wgsl",
+      "src/shaders/sky.wgsl",
+      "src/shaders/haze.wgsl",
+      "src/shaders/tone.wgsl"
+    ]
+  },
+  "spxf": {
+    "banks": [
+      {
+        "id": "gis_vectors_bng",
+        "label": "Caernarfon GIS Vectors (EPSG:27700)",
+        "paths": [
+          "data/spxf/gis_vectors_bng"
+        ],
+        "maxTokens": 1200000
+      },
+      {
+        "id": "roman_segontium_archive",
+        "label": "Roman Segontium Archive (200 AD)",
+        "paths": [
+          "data/spxf/roman_segontium_archive"
+        ],
+        "maxTokens": 400000
+      },
+      {
+        "id": "medieval_caernarfon_archive",
+        "label": "Edwardian Caernarfon Archive (1315 AD)",
+        "paths": [
+          "data/spxf/medieval_caernarfon_archive"
+        ],
+        "maxTokens": 400000
+      },
+      {
+        "id": "industrial_dinorwig_modern",
+        "label": "Dinorwig Slate Port & Modern (1890–2026)",
+        "paths": [
+          "data/spxf/industrial_dinorwig_modern"
+        ],
+        "maxTokens": 400000
+      },
+      {
+        "id": "tornus_aaa_playbooks",
+        "label": "Tornus AAA WebGPU PBR/glTF & GIS Playbooks",
+        "paths": [
+          "tornus://playbooks/webgpu-aaa-pbr-gltf",
+          "tornus://playbooks/real-world-gis-terrain"
+        ],
+        "maxTokens": 120000
+      }
+    ]
+  },
+  "verify": {
+    "command": "node scripts/verify-tornus.ts",
+    "timeoutMs": 35000
+  },
+  "adapter": {
+    "type": "proxy",
+    "targetUrl": "http://127.0.0.1:5200",
+    "devCommand": "./node_modules/.bin/vite --host 127.0.0.1 --port 5200 --strictPort"
+  }
+}
