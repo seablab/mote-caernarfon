@@ -4,9 +4,15 @@ A live, geographically surveyed **1:1 scale** digital archaeology & GIS temporal
 
 > **Inspiration & Attribution:** I built this showcase independently, taking inspiration from Peter Seabrook's [UMD Esri Innovation Program award-winning project](https://geog.umd.edu/featured-content/msgis-student-peter-seabrook-nominated-esri-innovation-program-award), [*The Temporal Twin: Driving Unity with GIS – A Proof of Concept*](https://storymaps.arcgis.com/stories/10405931cb234bd084fd76af5e2cde65) (University of Maryland MSGIS, 2026), which demonstrated driving a spatially accurate 3D game engine directly from ArcGIS layers across the Eryri / Dinorwig landscape.
 
-- **Web showcase & captures:** [lab.seabrook.co/tornus/#caernarfon](https://lab.seabrook.co/tornus/#caernarfon)
+- **Web showcase & interactive era switcher:** [lab.seabrook.co/tornus/#caernarfon](https://lab.seabrook.co/tornus/#caernarfon)
 - **Tornus engine:** [github.com/seablab/tornus](https://github.com/seablab/tornus)
 - **Upstream engine:** [`3merillon/mote`](https://github.com/3merillon/mote) (Gaussian splats generated on the GPU straight from a planetary density field in WebGPU)
+
+<p align="center">
+  <img src="docs/caernarfon-4era-timelapse.gif" alt="Locked-camera aerial timelapse clicking through 200 AD Roman, 1315 AD Medieval, 1890 Victorian, and 2026 Modern Caernarfon and Segontium" width="100%">
+  <br>
+  <em><b>One locked aerial camera (`SH 4747 6191`), 1,826 years on click:</b> Switching live between <code>200 AD Roman</code>, <code>1315 AD Medieval</code>, <code>1890 Victorian</code>, and <code>2026 Modern</code> without moving the camera. Try the interactive click-to-switch preview at <a href="https://lab.seabrook.co/tornus/#caernarfon">lab.seabrook.co/tornus/#caernarfon</a>.</em>
+</p>
 
 ---
 
