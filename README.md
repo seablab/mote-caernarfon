@@ -2,6 +2,8 @@
 
 A live, geographically surveyed **1:1 scale** digital archaeology & GIS temporal twin of **Caernarfon and Roman *Segontium* (North Wales, `EPSG:27700`)** built on top of [`@3merillon/mote`](https://github.com/3merillon/mote) (MIT License) and wrapped by [**Tornus**](https://github.com/seablab/tornus) with Runtime Dynamic **Staged Prefix Fusion (`SPxF`)**.
 
+> **Inspiration & Attribution:** The *Temporal Twin* concept and North Wales setting for this showcase are inspired by Peter Seabrook's [UMD Esri Innovation Program award-winning project](https://geog.umd.edu/featured-content/msgis-student-peter-seabrook-nominated-esri-innovation-program-award), [*The Temporal Twin: Driving Unity with GIS – A Proof of Concept*](https://storymaps.arcgis.com/stories/10405931cb234bd084fd76af5e2cde65) (University of Maryland MSGIS, 2026), which demonstrated driving a spatially accurate 3D game engine directly from ArcGIS layers across the Eryri / Dinorwig landscape.
+
 - **Web showcase & captures:** [lab.seabrook.co/tornus/#caernarfon](https://lab.seabrook.co/tornus/#caernarfon)
 - **Tornus engine:** [github.com/seablab/tornus](https://github.com/seablab/tornus)
 - **Upstream engine:** [`3merillon/mote`](https://github.com/3merillon/mote) (Gaussian splats generated on the GPU straight from a planetary density field in WebGPU)
