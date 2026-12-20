@@ -451,8 +451,15 @@ fn shade_roadway_surface(
         return out;
     }
 
-    // Buried outer embankment verge (|v| > 1.99) blending immediately into natural mossy Welsh hillside turf
+    // Buried outer embankment verge (|v| > 1.99): weathered masonry fascia on elevated bridges (flags>=1.5), grassy hillside turf on surface streets!
     if (av > 1.99) {
+        if (flags >= 1.5) {
+            let s_noise = p_noise3(vec3f(u_m * 0.65, v_m * 0.85, 0.4));
+            out.albedo = vec3f(0.16, 0.155, 0.145) * mix(0.84, 1.12, s_noise);
+            out.rough = 0.88;
+            out.ao = 0.72;
+            return out;
+        }
         let v_blend = smoothstep(1.99, 2.12, av);
         let g_noise = p_noise3(vec3f(u_m * 0.45, v_m * 0.45, 0.9));
         let verge_col = mix(vec3f(0.18, 0.175, 0.16), vec3f(0.085, 0.125, 0.062) * mix(0.85, 1.15, g_noise), v_blend);

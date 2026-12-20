@@ -6,7 +6,7 @@
  *  - Live EPSG:27700 British National Grid readout (`SH 4802 6264 · 44.2 m ODN`)
  *  - Free-roam camera bookmarks (Segontium, Castle, Seiont Crossing, Snowdonia Overlook)
  *  - GIS Layer toggles (Forest, Structures, Roads, Water, Labels)
- *  - Collapsible Demo Prompts Drawer (6 curated Tornus + SPxF prompts for Peter Seabrook)
+ *  - Collapsible Demo Prompts Drawer (6 curated Tornus + SPxF live archaeology & GIS prompts)
  *  - Crisp 3D-projected archaeological provenance labels when Labels layer is active
  */
 import type { View } from './camera.ts';
@@ -55,7 +55,7 @@ export const DEMO_PROMPTS: readonly DemoPromptCard[] = [
         title: '4. Stream Dropped ArcGIS GeoJSON Live',
         banks: 'Live Dropped Bank (/api/tornus/datasets/)',
         eraHint: 'roman_200ad',
-        prompt: 'Fetch our newly dropped segontium-mithraeum-and-watchtowers.geojson from /api/tornus/datasets/ at runtime in src/world/spawns.ts, project every EPSG:27700 feature with bngToPlanetWorld + ctx.gis.sampleElevation, and spawn Roman stone signal watchtowers and glowing findspot beacons at each surveyed coordinate.',
+        prompt: 'Fetch the newly dropped segontium-mithraeum-and-watchtowers.geojson from /api/tornus/datasets/ at runtime in src/world/spawns.ts, project every EPSG:27700 feature with bngToPlanetWorld + ctx.gis.sampleElevation, and spawn Roman stone signal watchtowers and glowing findspot beacons at each surveyed coordinate.',
     },
     {
         id: 'slate-export-schooner',

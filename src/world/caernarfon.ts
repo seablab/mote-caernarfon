@@ -1149,7 +1149,8 @@ function addBngRoadRibbon(
             const localSwW = swW * (0.15 + 0.85 * juncFade);
             const localKerbH = kerbH * juncFade;
             const localOuterSw = hw + kerbW + localSwW;
-            const localOuterSkirt = localOuterSw + vergeW;
+            // On elevated bridges/viaducts, tuck the outer deck edge cleanly inside the continuous stone parapet (zero protruding embankment skirt!)
+            const localOuterSkirt = d.isBridge ? localOuterSw + 0.03 : localOuterSw + vergeW;
             const swAlt = deckA + localKerbH;
             profPts = [
                 ptOff(localOuterSkirt, d.isBridge ? deckA - 1.35 : Math.min(gAt(localOuterSkirt) - 0.55, deckA - 0.55)),
@@ -1166,12 +1167,13 @@ function addBngRoadRibbon(
             profVs = [-2.50, -2.00, -1.14, -1.00, 0.0, 1.00, 1.14, 2.00, 2.50];
         } else {
             // 5-vertex rural / Roman / railway profile: buried skirt -> shoulder -> crown -> shoulder -> buried skirt
+            const ruralSkirtOff = d.isBridge ? hw + 0.04 : hw + vergeW;
             profPts = [
-                ptOff(hw + vergeW, altSkirtL),
+                ptOff(ruralSkirtOff, altSkirtL),
                 ptOff(hw, deckA),
                 ptOff(0, crownA),
                 ptOff(-hw, deckA),
-                ptOff(-(hw + vergeW), altSkirtR),
+                ptOff(-ruralSkirtOff, altSkirtR),
             ];
             profNorms = [nSkirtL, up, up, up, nSkirtR];
             profVs = [-2.40, -1.00, 0.0, 1.00, 2.40];
