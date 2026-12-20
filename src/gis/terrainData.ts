@@ -29,6 +29,7 @@ export interface OsmPolyBuilding {
     readonly kind: string;
     readonly inWalls: boolean;
     readonly name?: string;
+    readonly edges?: string;
     readonly pts: readonly (readonly [number, number])[];
 }
 

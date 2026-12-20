@@ -128,22 +128,27 @@ fn p_noise3(p: vec3f) -> f32 {
     );
 }
 
-struct PropDetail { albedo : vec3f, normal : vec3f, rough : f32, ao : f32, emissive : vec3f }
+struct PropDetail { albedo : vec3f, normal : vec3f, rough : f32, ao : f32, emissive : vec3f, metallic : f32 }
 
 // Generalizable Procedural Architectural Facade PBR Shader (0 extra triangles, 0 extra textures!):
-// Encoded when in.emissive.a < -0.5:
+// Encoded when in.emissive.a in (-7.5, -0.5):
 //   - edge_len = base_rough (> 0.0, metres along this wall face)
 //   - u_wall   = emissive_in.x (0..edge_len, exact horizontal metres from wall corner)
 //   - v_wall   = emissive_in.y (exact vertical metres from building ground level; < 0 = foundation skirt)
 //   - wall_h   = emissive_in.z (exact eave height of this building in metres)
-//   - style    = round(-emissive_a): 1=Welsh painted render, 2=Welsh stone, 3=Victorian brick, 4=Commercial/shopfront, 5=Medieval half-timber
+//   - style    = floor(-emissive_a + 0.05): 1=Welsh render, 2=Welsh stone, 3=Victorian brick, 4=Commercial, 5=Medieval half-timber
+//   - role     = fract(-emissive_a): 0.0=street frontage (doors/shopfronts), 0.25=open side/rear (windows only), 0.50=party wall (solid!)
 fn shade_architectural_facade(
     rel: vec3f, n: vec3f, up: vec3f,
     base_albedo: vec3f, edge_len: f32, style_f: f32, uv_h: vec3f,
 ) -> PropDetail {
-    var out = PropDetail(base_albedo, n, 0.86, 1.0, vec3f(0.0));
+    var out = PropDetail(base_albedo, n, 0.86, 1.0, vec3f(0.0), 0.0);
     let dist = length(rel);
-    let style = i32(round(-style_f));
+    let raw_code = -style_f;
+    let style = i32(floor(raw_code + 0.05));
+    let role_frac = raw_code - f32(style);
+    let is_party_wall = role_frac > 0.38;
+    let is_street_wall = role_frac < 0.12;
     let u_wall = uv_h.x;
     let v_wall = uv_h.y;
     let wall_h = max(uv_h.z, 2.5);
@@ -197,11 +202,11 @@ fn shade_architectural_facade(
     }
 
     // 3) Integer-subdivided Architectural Windows, Frames, Sills, Lintels, Doors & Timber Framing
-    //    (Never slices a window across any building corner or roof eave!)
+    //    (Never slices a window across any building corner or roof eave; NEVER opens windows/doors on shared party walls!)
     let win_fade = 1.0 - smoothstep(260.0, 560.0, dist);
     let detail_fade = 1.0 - smoothstep(45.0, 125.0, dist);
     let corner_pad = 0.36;
-    if (win_fade > 0.02 && edge_len >= 2.25 && wall_h >= 2.05 && u_wall > corner_pad && u_wall < edge_len - corner_pad && v_wall > 0.05 && v_wall < wall_h - 0.24) {
+    if (!is_party_wall && win_fade > 0.02 && edge_len >= 2.25 && wall_h >= 2.05 && u_wall > corner_pad && u_wall < edge_len - corner_pad && v_wall > 0.05 && v_wall < wall_h - 0.24) {
         let bay_target = select(select(2.55, 3.10, style == 4), 2.15, style == 5);
         let n_bays = max(1.0, floor((edge_len - 2.0 * corner_pad) / bay_target + 0.30));
         let bay_w = (edge_len - 2.0 * corner_pad) / n_bays;
@@ -230,9 +235,9 @@ fn shade_architectural_facade(
             }
         }
 
-        // Ground-floor front door (every 2nd bay on residential walls >= 4.8 m) OR commercial shopfront!
-        let is_door_bay = (floor_idx < 0.5) && (style != 4) && (edge_len >= 4.8) && ((i32(bay_idx) + i32(floor(edge_len))) % 2 == 0);
-        let is_shopfront = (floor_idx < 0.5) && (style == 4);
+        // Ground-floor front doors & shopfronts ONLY appear on true street-facing facades (`is_street_wall`)!
+        let is_door_bay = is_street_wall && (floor_idx < 0.5) && (style != 4) && (edge_len >= 4.4) && ((i32(bay_idx) + i32(floor(edge_len))) % 2 == 0);
+        let is_shopfront = is_street_wall && (floor_idx < 0.5) && (style == 4);
 
         if (is_shopfront) {
             // Crisp traditional Welsh/Victorian multi-pane high-street shopfront with timber stallriser, vertical mullions & transom lights!
@@ -351,16 +356,265 @@ fn shade_architectural_facade(
     out.rough = wall_rough;
     out.ao = clamp(wall_ao, 0.30, 1.0);
     out.emissive = wall_emissive;
+    out.metallic = 0.0;
+    return out;
+}
+
+// Generalizable Procedural Roadway, Raised Granite Curb, Flagstone Sidewalk, Railway & Bridge PBR Shader!
+// Encoded when in.emissive.a <= -9.5:
+//   - road_width_m = base_rough (> 0.5)
+//   - u_m          = uv_h.x (exact cumulative metres along centerline)
+//   - v_norm       = uv_h.y (signed cross-section: |v|<=1 carriageway, 1..1.14 curb, 1.14..2.0 sidewalk, >2 verge skirt)
+//   - flags        = uv_h.z (0=residential/local, 1=main urban/A-road with markings, 2=bridge deck)
+//   - code         = round(-style_f): 10=UK Asphalt+Sidewalks, 11=Historic Cobble+Sidewalks, 12=Roman Via, 13=Narrow-Gauge Rail, 14=Bridge Stone Parapet
+fn shade_roadway_surface(
+    rel: vec3f, n: vec3f, up: vec3f,
+    base_albedo: vec3f, road_width_m: f32, style_f: f32, uv_h: vec3f,
+) -> PropDetail {
+    var out = PropDetail(base_albedo, n, 0.84, 1.0, vec3f(0.0), 0.0);
+    let dist = length(rel);
+    let code = i32(round(-style_f));
+    let u_m = uv_h.x;
+    let v_norm = uv_h.y;
+    let av = abs(v_norm);
+    let hw = max(road_width_m * 0.5, 1.0);
+    let v_m = v_norm * hw;
+    let av_m = abs(v_m);
+    let flags = uv_h.z;
+
+    let ref_ax = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(n.y) > 0.9);
+    let t_dir = normalize(cross(ref_ax, n));
+    let b_dir = normalize(cross(n, t_dir));
+    let detail_fade = 1.0 - smoothstep(55.0, 185.0, dist);
+    let mark_fade = 1.0 - smoothstep(280.0, 720.0, dist);
+
+    // 14: Continuous Dressed-Stone Bridge Parapet & Viaduct Fascia (zero discrete Lego boxes!)
+    if (code == 14) {
+        let uv_pbr = vec2f(u_m * 0.28, v_norm * 0.32);
+        let mip = clamp(log2(max(1.0, dist * 0.07)) - 0.5, 0.0, 7.0);
+        let tex_col = textureSampleLevel(pbr_albedo, pbr_sampler, uv_pbr, 5, mip).rgb;
+        let tex_n   = textureSampleLevel(pbr_normal, pbr_sampler, uv_pbr, 5, mip).xyz * 2.0 - 1.0;
+        let tex_arm = textureSampleLevel(pbr_arm, pbr_sampler, uv_pbr, 5, mip);
+        let is_cap = dot(n, up) > 0.65;
+        let cap_joint = select(1.0, 0.78, is_cap && fract(u_m / 1.15) < 0.045 * detail_fade);
+        let stone_base = select(base_albedo, base_albedo * 1.18, is_cap) * cap_joint;
+        let tex_lum = max(0.08, dot(tex_col, vec3f(0.299, 0.587, 0.114)));
+        let grime = p_noise3(vec3f(u_m * 0.22, v_norm * 0.45, 0.3));
+        out.albedo = stone_base * clamp(tex_col / tex_lum, vec3f(0.65), vec3f(1.35)) * mix(0.84, 1.10, grime);
+        let n_pbr = normalize(t_dir * tex_n.x * 0.62 + b_dir * tex_n.y * 0.62 + n);
+        out.normal = normalize(mix(n, n_pbr, detail_fade * 0.85));
+        out.rough = clamp(mix(0.88, tex_arm.g, 0.75), 0.55, 0.96);
+        out.ao = mix(1.0, pow(tex_arm.r, 1.2), 0.80);
+        return out;
+    }
+
+    // 13: Welsh Highland Narrow-Gauge Railway (Dinorwig slate ballast + timber sleepers + metallic steel rails!)
+    if (code == 13) {
+        let uv_b = vec2f(u_m, v_m) * 0.55;
+        let mip = clamp(log2(max(1.0, dist * 0.14)) - 0.6, 0.0, 7.0);
+        let b_col = textureSampleLevel(pbr_albedo, pbr_sampler, uv_b, 4, mip).rgb;
+        let b_n   = textureSampleLevel(pbr_normal, pbr_sampler, uv_b, 4, mip).xyz * 2.0 - 1.0;
+        let ballast = mix(vec3f(0.085, 0.095, 0.115), b_col * vec3f(0.58, 0.62, 0.72), 0.62);
+        var col = ballast;
+        var rough = 0.90;
+        var met = 0.0;
+        var ao = 0.92;
+        var out_n = normalize(mix(n, normalize(t_dir * b_n.x * 0.65 + b_n.y * b_dir * 0.65 + n), detail_fade));
+
+        if (av <= 1.05) {
+            // Timber sleepers every 0.68 m across gauge
+            let sleeper_t = fract(u_m / 0.68);
+            if (av_m < 0.72 && sleeper_t < 0.28 && detail_fade > 0.04) {
+                let sw = detail_fade;
+                col = mix(col, vec3f(0.055, 0.040, 0.028), sw);
+                rough = mix(rough, 0.88, sw);
+                ao = mix(ao, 0.74, sw);
+            }
+            // Twin gleaming narrow-gauge steel rails at +-0.32 m from centerline!
+            let rail_dist = abs(av_m - 0.32);
+            if (rail_dist < 0.055) {
+                let rw = 1.0 - smoothstep(0.032, 0.055, rail_dist);
+                col = mix(col, vec3f(0.54, 0.56, 0.60), rw);
+                rough = mix(rough, 0.24, rw);
+                met = mix(met, 0.88, rw);
+                out_n = normalize(mix(out_n, up, rw * 0.8));
+            }
+        } else {
+            // Turf embankment verge outside ballast shoulder
+            col = mix(ballast * 0.85, vec3f(0.09, 0.12, 0.06), smoothstep(1.05, 1.85, av));
+        }
+        out.albedo = col;
+        out.normal = out_n;
+        out.rough = rough;
+        out.ao = ao;
+        out.metallic = met;
+        return out;
+    }
+
+    // Buried outer embankment verge (|v| > 1.99) blending immediately into natural mossy Welsh hillside turf
+    if (av > 1.99) {
+        let v_blend = smoothstep(1.99, 2.12, av);
+        let g_noise = p_noise3(vec3f(u_m * 0.45, v_m * 0.45, 0.9));
+        let verge_col = mix(vec3f(0.18, 0.175, 0.16), vec3f(0.085, 0.125, 0.062) * mix(0.85, 1.15, g_noise), v_blend);
+        out.albedo = verge_col;
+        out.rough = 0.94;
+        out.ao = mix(0.80, 0.96, v_blend);
+        return out;
+    }
+
+    // Raised Granite Kerbstone (|v| in 1.0 .. 1.14) — crisp stone blocks with 0.90m mortar joints!
+    if (av > 1.0 && av <= 1.14) {
+        let kerb_joint = 1.0 - smoothstep(0.0, 0.042, abs(fract(u_m / 0.90) - 0.5) * 2.0 - 0.92) * 0.38 * detail_fade;
+        let k_noise = p_noise3(vec3f(u_m * 3.8, v_m * 6.0, 0.2));
+        let kerb_base = select(vec3f(0.32, 0.315, 0.305), vec3f(0.36, 0.33, 0.28), code == 12);
+        // Subtle bevel shading along gutter drop (av near 1.0)
+        let gutter_bevel = mix(0.70, 1.06, smoothstep(1.0, 1.07, av));
+        out.albedo = kerb_base * mix(0.90, 1.10, k_noise) * kerb_joint * gutter_bevel;
+        out.rough = 0.80;
+        out.ao = mix(0.72, 1.0, smoothstep(1.0, 1.05, av));
+        return out;
+    }
+
+    // Paved British Concrete / Welsh Slate Flagstone Sidewalk (|v| in 1.14 .. 2.02)
+    if (av > 1.14) {
+        let sw_m = (av - 1.14) * 1.85; // sidewalk transverse metres from curb
+        let slab_row = floor(sw_m / 0.62);
+        let u_stag = u_m + (slab_row - 2.0 * floor(slab_row * 0.5)) * 0.45;
+        let fu = fract(u_stag / 0.90);
+        let fv = fract(sw_m / 0.62);
+        let seam_u = min(fu, 1.0 - fu) * 0.90;
+        let seam_v = min(fv, 1.0 - fv) * 0.62;
+        let seam_m = min(seam_u, seam_v);
+        let in_seam = (1.0 - smoothstep(0.008, 0.024, seam_m)) * detail_fade;
+        let slab_id = floor(u_stag / 0.90) * 19.7 + slab_row * 53.3;
+        let slab_var = 0.93 + 0.14 * fract(sin(slab_id * 12.9898) * 43758.5453);
+
+        let uv_sw = vec2f(u_m, sw_m) * 0.42;
+        let mip_sw = clamp(log2(max(1.0, dist * 0.10)) - 0.6, 0.0, 7.0);
+        let sw_n = textureSampleLevel(pbr_normal, pbr_sampler, uv_sw, 2, mip_sw).xyz * 2.0 - 1.0;
+
+        let sw_tone = select(vec3f(0.28, 0.285, 0.280), vec3f(0.25, 0.24, 0.225), code == 11);
+        let sw_grain = p_noise3(vec3f(u_m * 7.5, sw_m * 7.5, 0.4));
+        var col = sw_tone * slab_var * mix(0.92, 1.08, sw_grain);
+        col = mix(col, col * 0.46, in_seam * 0.85);
+        out.albedo = col;
+        out.normal = normalize(mix(n, normalize(t_dir * sw_n.x * 0.34 + b_dir * sw_n.y * 0.34 + n), detail_fade));
+        out.rough = mix(0.84, 0.95, in_seam);
+        out.ao = mix(0.96, 0.66, in_seam);
+        return out;
+    }
+
+    // === CARRIAGEWAY SURFACES (|v| <= 1.0) ===
+    // 11: Historic Photographed Granite Cobblestone / Setts (1890 Victorian, 1315 AD Medieval, Walled Town Pedestrian!)
+    if (code == 11) {
+        let uv_c = vec2f(u_m, v_m) * 0.54;
+        let mip_c = clamp(log2(max(1.0, dist * 0.14)) - 0.6, 0.0, 7.0);
+        let c_col = textureSampleLevel(pbr_albedo, pbr_sampler, uv_c, 4, mip_c).rgb;
+        let c_n   = textureSampleLevel(pbr_normal, pbr_sampler, uv_c, 4, mip_c).xyz * 2.0 - 1.0;
+        let c_arm = textureSampleLevel(pbr_arm, pbr_sampler, uv_c, 4, mip_c);
+        let wheel_rut = exp(-pow((av - 0.48) * 5.2, 2.0));
+        let gutter = smoothstep(0.86, 1.0, av);
+        let grime = p_noise3(vec3f(u_m * 0.18, v_m * 0.24, 0.1));
+        out.albedo = c_col * vec3f(0.80, 0.79, 0.78) * mix(0.86, 1.12, grime) * mix(1.0, 0.86, wheel_rut) * mix(1.0, 0.76, gutter);
+        out.normal = normalize(mix(n, normalize(t_dir * c_n.x * 0.85 + b_dir * c_n.y * 0.85 + n), detail_fade));
+        out.rough = clamp(mix(c_arm.g, 0.58, wheel_rut * 0.45), 0.45, 0.95);
+        out.ao = mix(1.0, pow(c_arm.r, 1.25), 0.85) * mix(1.0, 0.76, gutter);
+        return out;
+    }
+
+    // 12: Roman Via Glareata / Dressed Stone Highway (200 AD Sarn Helen)
+    if (code == 12) {
+        let uv_r = vec2f(u_m, v_m) * 0.40;
+        let mip_r = clamp(log2(max(1.0, dist * 0.10)) - 0.6, 0.0, 7.0);
+        let r_col = textureSampleLevel(pbr_albedo, pbr_sampler, uv_r, 4, mip_r).rgb;
+        let r_n   = textureSampleLevel(pbr_normal, pbr_sampler, uv_r, 4, mip_r).xyz * 2.0 - 1.0;
+        let cart_rut = exp(-pow((av - 0.42) * 5.5, 2.0));
+        let edge_wear = smoothstep(0.80, 1.0, av);
+        let tone = mix(r_col * vec3f(0.82, 0.76, 0.64), vec3f(0.14, 0.125, 0.095), 0.35 + edge_wear * 0.45);
+        out.albedo = tone * mix(1.0, 0.82, cart_rut);
+        out.normal = normalize(mix(n, normalize(t_dir * r_n.x * 0.72 + b_dir * r_n.y * 0.72 + n), detail_fade));
+        out.rough = mix(0.90, 0.78, cart_rut);
+        out.ao = mix(0.96, 0.78, edge_wear);
+        return out;
+    }
+
+    // 10: Modern UK Rolled Tarmac Asphalt Carriageway + Tire Wear + Crisp UK Lane & Kerb Markings!
+    let macro_var = p_noise3(vec3f(u_m * 0.14, v_m * 0.18, 0.2));
+    let med_grain = p_noise3(vec3f(u_m * 5.5, v_m * 5.5, 0.7));
+    let fine_agg  = p_noise3(vec3f(u_m * 24.0, v_m * 24.0, 1.9));
+    let uv_asph = vec2f(u_m, v_m) * 0.65;
+    let mip_asph = clamp(log2(max(1.0, dist * 0.16)) - 0.5, 0.0, 7.0);
+    let asph_n = textureSampleLevel(pbr_normal, pbr_sampler, uv_asph, 2, mip_asph).xyz * 2.0 - 1.0;
+
+    // Realistic weathered charcoal-slate British asphalt (never flat black, never pale dirt!)
+    let agg_mix = mix(0.86, 1.15, med_grain * 0.55 + fine_agg * 0.45);
+    var col = vec3f(0.056, 0.060, 0.068) * mix(0.84, 1.18, macro_var) * mix(1.0, agg_mix, detail_fade * 0.85);
+    var rough = mix(0.82, 0.90, med_grain);
+    var ao = 1.0;
+
+    // Dual lane tire-track polishing (two tracks per lane on 2-lane roads, single center wear on narrow lanes)
+    let track_a = exp(-pow((av - 0.34) * 7.5, 2.0));
+    let track_b = exp(-pow((av - 0.68) * 7.5, 2.0));
+    let tire_w = clamp(track_a + track_b, 0.0, 1.0) * smoothstep(3.2, 4.8, road_width_m);
+    col *= mix(1.0, 0.84, tire_w);
+    rough = mix(rough, 0.58, tire_w * 0.85);
+
+    // Shadowed kerb drainage gutter channel + periodic recessed cast-iron storm drain grates every 18 m!
+    let gutter_w = smoothstep(0.90, 1.0, av);
+    col *= mix(1.0, 0.74, gutter_w);
+    rough = mix(rough, 0.56, gutter_w * 0.65);
+    ao *= mix(1.0, 0.72, gutter_w);
+    let drain_u = abs(fract(u_m / 18.0) - 0.5) * 18.0;
+    if (detail_fade > 0.05 && drain_u < 0.24 && av_m > hw - 0.42 && av_m < hw - 0.08) {
+        let bar = step(0.45, fract(u_m * 16.0));
+        col = mix(col, select(vec3f(0.015, 0.018, 0.022), vec3f(0.11, 0.12, 0.13), bar > 0.5), detail_fade);
+        rough = mix(rough, 0.42, detail_fade);
+    }
+
+    // Crisp UK Highway Paint Markings (weathered naturally with asphalt aggregate)
+    let paint_wear = mix(0.80, 1.0, med_grain);
+    let paint_w = mark_fade * paint_wear;
+    if (paint_w > 0.02 && road_width_m >= 5.0) {
+        // Dashed UK white centerline (3.0 m paint / 4.5 m gap)
+        let dash_on = smoothstep(0.02, 0.05, fract(u_m / 7.5)) * (1.0 - smoothstep(0.38, 0.41, fract(u_m / 7.5)));
+        let center_line = (1.0 - smoothstep(0.055, 0.095, av_m)) * dash_on;
+        if (center_line > 0.01) {
+            col = mix(col, vec3f(0.76, 0.77, 0.74), center_line * paint_w * 0.92);
+            rough = mix(rough, 0.72, center_line * paint_w);
+        }
+        // Subtle UK double-yellow kerb waiting lines on urban main streets (flags >= 0.8) OR crisp white A-road edge lines!
+        if (flags >= 0.8 && road_width_m >= 5.6) {
+            let y1 = 1.0 - smoothstep(0.032, 0.058, abs(av_m - (hw - 0.18)));
+            let y2 = 1.0 - smoothstep(0.032, 0.058, abs(av_m - (hw - 0.34)));
+            let yel = max(y1, y2) * detail_fade;
+            if (yel > 0.01) {
+                col = mix(col, vec3f(0.68, 0.52, 0.09), yel * 0.88);
+                rough = mix(rough, 0.68, yel);
+            }
+        }
+        if (road_width_m >= 7.2) {
+            let edge_l = (1.0 - smoothstep(0.045, 0.085, abs(av_m - (hw - 0.42)))) * mark_fade;
+            col = mix(col, vec3f(0.72, 0.73, 0.70), edge_l * 0.65);
+        }
+    }
+
+    out.albedo = col;
+    out.normal = normalize(mix(n, normalize(t_dir * asph_n.x * 0.28 + b_dir * asph_n.y * 0.28 + n), detail_fade));
+    out.rough = rough;
+    out.ao = ao;
     return out;
 }
 
 // World-locked triplanar real photographed CC0 PBR sampling (Poly Haven texture_2d_array: limestone, sandstone,
 // Roman masonry, Welsh slate roofs, terracotta tegulae, oak planks, red brick, cobbles & bark) + tangent-space normal maps!
 fn detail_prop_surface(rel: vec3f, n: vec3f, up: vec3f, base_albedo: vec3f, base_rough: f32, metallic: f32, emissive: vec3f) -> PropDetail {
+    if (metallic <= -9.5) {
+        return shade_roadway_surface(rel, n, up, base_albedo, base_rough, metallic, emissive);
+    }
     if (metallic < -0.5) {
         return shade_architectural_facade(rel, n, up, base_albedo, base_rough, metallic, emissive);
     }
-    var out = PropDetail(base_albedo, n, base_rough, 1.0, vec3f(0.0));
+    var out = PropDetail(base_albedo, n, base_rough, 1.0, vec3f(0.0), metallic);
     if (metallic > 0.30 || base_rough < 0.55 || dot(emissive, emissive) > 0.05) { return out; }
 
     let dist = length(rel);
@@ -634,12 +888,12 @@ fn fs_main(in: PropOut, @builtin(front_facing) front: bool) -> @location(0) vec4
 
     // === OPAQUE PBR PROPS, ARCHITECTURE, ROADS, FLORA, VEHICLES ===
     let up_prop = normalize(in.rel - F.middle);
-    let is_facade = in.emissive.a < -0.5;
+    let is_procedural_uv = in.emissive.a < -0.5;
     let det = detail_prop_surface(in.rel, n, up_prop, in.colour.rgb, in.colour.a, in.emissive.a, in.emissive.rgb);
     let albedo = det.albedo;
     let rough = det.rough;
-    let emissive = select(in.emissive.rgb, det.emissive, is_facade);
-    let metallic = select(in.emissive.a, 0.0, is_facade);
+    let emissive = select(in.emissive.rgb, det.emissive, is_procedural_uv);
+    let metallic = select(in.emissive.a, det.metallic, is_procedural_uv);
     var prop_ao = det.ao;
     // Screen-Space Ground Contact AO where masonry walls, bridge piers & houses meet mote's terrain!
     if (terrain_near > 0.0) {

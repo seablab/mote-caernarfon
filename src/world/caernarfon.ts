@@ -424,14 +424,23 @@ class BngWorldBuilder {
         p0: Vec3, n0: Vec3, p1: Vec3, n1: Vec3, p2: Vec3, n2: Vec3, p3: Vec3, n3: Vec3,
         mat: PropMaterial,
     ): void {
+        this.addUvQuad(p0, n0, mat, p1, n1, mat, p2, n2, mat, p3, n3, mat);
+    }
+
+    addUvQuad(
+        p0: Vec3, n0: Vec3, m0: PropMaterial,
+        p1: Vec3, n1: Vec3, m1: PropMaterial,
+        p2: Vec3, n2: Vec3, m2: PropMaterial,
+        p3: Vec3, n3: Vec3, m3: PropMaterial,
+    ): void {
         const e1: Vec3 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
         const e2: Vec3 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
         const avgN: Vec3 = [n0[0] + n1[0] + n2[0] + n3[0], n0[1] + n1[1] + n2[1] + n3[1], n0[2] + n1[2] + n2[2] + n3[2]];
         const flip = dot(cross(e1, e2), avgN) < 0;
-        const i0 = this.mb.pushVertex(p0, n0, mat);
-        const i1 = this.mb.pushVertex(flip ? p3 : p1, flip ? n3 : n1, mat);
-        const i2 = this.mb.pushVertex(p2, n2, mat);
-        const i3 = this.mb.pushVertex(flip ? p1 : p3, flip ? n1 : n3, mat);
+        const i0 = this.mb.pushVertex(p0, n0, m0);
+        const i1 = this.mb.pushVertex(flip ? p3 : p1, flip ? n3 : n1, flip ? m3 : m1);
+        const i2 = this.mb.pushVertex(p2, n2, m2);
+        const i3 = this.mb.pushVertex(flip ? p1 : p3, flip ? n1 : n3, flip ? m1 : m3);
         this.mb.addQuad(i0, i1, i2, i3);
     }
 
@@ -464,11 +473,12 @@ class BngWorldBuilder {
         heightM: number,
         wallMat: PropMaterial,
         roofMat: PropMaterial,
-        opts: { pitchMaxM?: number; ridgeM?: number; flatOnly?: boolean; facadeStyle?: 1 | 2 | 3 | 4 | 5 } = {},
+        opts: { pitchMaxM?: number; ridgeM?: number; flatOnly?: boolean; facadeStyle?: 1 | 2 | 3 | 4 | 5; edgeRoles?: string } = {},
     ): void {
         const n = ringIn.length;
         if (n < 3) return;
-        const ring = signedArea2D(ringIn) >= 0 ? ringIn : [...ringIn].reverse();
+        const wasCcw = signedArea2D(ringIn) >= 0;
+        const ring = wasCcw ? ringIn : [...ringIn].reverse();
         const area = Math.abs(signedArea2D(ring));
         if (area < 5) return;
 
@@ -501,8 +511,9 @@ class BngWorldBuilder {
         }
 
         const fStyle = opts.facadeStyle ?? 0;
+        const edgeRoles = opts.edgeRoles;
 
-        // Exact vertical perimeter walls tracing every real OSM/MVT edge, carrying exact facade UV coordinates!
+        // Exact vertical perimeter walls tracing every real OSM/MVT edge, carrying exact facade UV + party/street role!
         for (let i = 0; i < n; i++) {
             const j = (i + 1) % n;
             const [e0, n0] = ring[i]!;
@@ -522,10 +533,14 @@ class BngWorldBuilder {
             if (fStyle > 0) {
                 const p0 = bots[i]!, p1 = bots[j]!, p2 = tops[j]!, p3 = tops[i]!;
                 const edgeLen = Math.max(0.25, len);
-                const m0: PropMaterial = { color: wallMat.color, roughness: edgeLen, metallic: -fStyle, emissive: [0, baseRelY, heightM] };
-                const m1: PropMaterial = { color: wallMat.color, roughness: edgeLen, metallic: -fStyle, emissive: [edgeLen, baseRelY, heightM] };
-                const m2: PropMaterial = { color: wallMat.color, roughness: edgeLen, metallic: -fStyle, emissive: [edgeLen, heightM, heightM] };
-                const m3: PropMaterial = { color: wallMat.color, roughness: edgeLen, metallic: -fStyle, emissive: [0, heightM, heightM] };
+                // Role encoding: -style = street frontage (doors/shopfronts), -(style+0.25) = open side/rear, -(style+0.50) = party wall (solid!)
+                const rChar = edgeRoles && edgeRoles.length === n ? edgeRoles[wasCcw ? i : (n - 2 - i + n) % n] : 's';
+                const roleOff = rChar === 'p' ? 0.50 : rChar === 'o' ? 0.25 : 0.0;
+                const tag = -(fStyle + roleOff);
+                const m0: PropMaterial = { color: wallMat.color, roughness: edgeLen, metallic: tag, emissive: [0, baseRelY, heightM] };
+                const m1: PropMaterial = { color: wallMat.color, roughness: edgeLen, metallic: tag, emissive: [edgeLen, baseRelY, heightM] };
+                const m2: PropMaterial = { color: wallMat.color, roughness: edgeLen, metallic: tag, emissive: [edgeLen, heightM, heightM] };
+                const m3: PropMaterial = { color: wallMat.color, roughness: edgeLen, metallic: tag, emissive: [0, heightM, heightM] };
                 const e1v: Vec3 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
                 const e2v: Vec3 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
                 const flip = dot(cross(e1v, e2v), nOut) < 0;
@@ -573,8 +588,8 @@ class BngWorldBuilder {
             this.addOutwardQuad(t2, t3, rA, rB, faceUpNormal(t2, t3, rA), roofMat);
             this.addOutwardTri(t1, t2, rB, faceUpNormal(t1, t2, rB), roofMat);
             this.addOutwardTri(t3, t0, rA, faceUpNormal(t3, t0, rA), roofMat);
-        } else if (!opts.flatOnly && n >= 5 && n <= 40 && obb.lenV >= 2.8 && obb.lenV <= 16.5 && rectFill >= 0.76) {
-            // 2) Multi-vertex rectangular Welsh terrace blocks (e.g. Esri MVT terraced rows!) -> watertight ceiling + pitched hip roof!
+        } else if (!opts.flatOnly && n >= 5 && n <= 40 && obb.lenV >= 2.8 && obb.lenV <= 16.5 && rectFill >= 0.91) {
+            // 2) Strictly straight multi-vertex rectangular terrace rows (rectFill >= 0.91 so bent/L-shaped terraces NEVER overhang into neighbors!)
             const tris = triangulatePolygon2D(ring);
             for (let t = 0; t < tris.length; t += 3) {
                 this.addOutwardTri(tops[tris[t]!]!, tops[tris[t + 1]!]!, tops[tris[t + 2]!]!, up, roofMat);
@@ -946,8 +961,8 @@ function buildCaernarfonWater(gis: GisGpuResources): PropInstance {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Smooth Continuous Terrain-Draped Cambered Ribbon Roads & Arch Bridges
-//    (Zero discrete 5 m stair-step blocks! Continuous 5-vertex cross-section!)
+// 2. High-Fidelity Continuous 9-Vertex Streets (Asphalt, Raised Granite Curbs,
+//    Flagstone Sidewalks, Smooth Curved Bridge Parapets & Narrow-Gauge Rail!)
 // ---------------------------------------------------------------------------
 function smoothChaikin(pts: ReadonlyArray<readonly [number, number]>, passes = 2): Array<[number, number]> {
     let cur: Array<[number, number]> = pts.map(([e, n]) => [e, n]);
@@ -966,6 +981,27 @@ function smoothChaikin(pts: ReadonlyArray<readonly [number, number]>, passes = 2
     return cur;
 }
 
+/** Clip a polyline cleanly to the 2 km LiDAR urban core bounding box (returning sub-polylines inside bounds). */
+function clipPolylineToBounds(
+    pts: ReadonlyArray<readonly [number, number]>,
+    minE: number, maxE: number, minN: number, maxN: number,
+): Array<Array<[number, number]>> {
+    const inside = (e: number, n: number) => e >= minE && e <= maxE && n >= minN && n <= maxN;
+    const chunks: Array<Array<[number, number]>> = [];
+    let cur: Array<[number, number]> = [];
+    for (let i = 0; i < pts.length; i++) {
+        const [e, n] = pts[i]!;
+        if (inside(e, n)) {
+            cur.push([e, n]);
+        } else {
+            if (cur.length >= 2) chunks.push(cur);
+            cur = [];
+        }
+    }
+    if (cur.length >= 2) chunks.push(cur);
+    return chunks;
+}
+
 function addBngRoadRibbon(
     wb: BngWorldBuilder,
     gis: GisGpuResources,
@@ -980,51 +1016,100 @@ function addBngRoadRibbon(
         forceBridge?: boolean;
         smoothCorners?: boolean;
         stepM?: number;
+        /** 10=UK Asphalt+Sidewalks, 11=Historic Cobble+Sidewalks, 12=Roman Via, 13=Narrow-Gauge Rail */
+        roadCode?: 10 | 11 | 12 | 13;
+        sidewalkW?: number;
+        urbanMarkings?: boolean;
+        layerBiasM?: number;
     } = {},
 ): void {
     if (rawPoints.length < 2) return;
     const pts = opts.smoothCorners === false ? rawPoints : smoothChaikin(rawPoints, 2);
-    const stepM = opts.stepM ?? 2.2;
-    const deckLift = opts.deckLift ?? 0.14;
+    const stepM = opts.stepM ?? 2.6;
+    const roadCode = opts.roadCode ?? 10;
     const hw = widthM * 0.5;
-    const vergeW = Math.max(0.75, Math.min(1.6, widthM * 0.30));
-    const bridgeAlt = opts.bridgeMinAlt ?? 3.8;
+    const swW = opts.sidewalkW ?? (roadCode === 10 ? (widthM >= 5.5 ? 1.55 : 1.10) : roadCode === 11 ? 0.95 : 0.0);
+    const kerbW = swW > 0.1 ? 0.16 : 0.0;
+    const kerbH = swW > 0.1 ? 0.14 : 0.0;
+    const vergeW = Math.max(0.65, Math.min(1.25, widthM * 0.22));
+    const deckLift = (opts.deckLift ?? 0.21) + (opts.layerBiasM ?? 0.0);
+    const bridgeAlt = opts.bridgeMinAlt ?? 4.2;
+    const surfFlags = opts.urbanMarkings ? 1.0 : 0.0;
 
-    interface Station {
-        e: number; n: number; gAlt: number; alt: number; isBridge: boolean;
-        pe: number; pn: number; // unit perpendicular left vector in (E, N)
-        v0: Vec3; v1: Vec3; v2: Vec3; v3: Vec3; v4: Vec3;
-        nL: Vec3; nC: Vec3; nR: Vec3;
-    }
-
-    const dense: Array<{ e: number; n: number; gAlt: number; alt: number; isBridge: boolean }> = [];
+    interface DensePt { e: number; n: number; uM: number; gMax: number; gMin: number; alt: number; isBridge: boolean }
+    const dense: DensePt[] = [];
+    let accU = 0;
     for (let i = 0; i < pts.length - 1; i++) {
         const [e0, n0] = pts[i]!;
         const [e1, n1] = pts[i + 1]!;
         const dist = Math.hypot(e1 - e0, n1 - n0);
         if (dist < 0.2) continue;
         const steps = Math.max(1, Math.ceil(dist / stepM));
+        const pe = -(n1 - n0) / dist;
+        const pn = (e1 - e0) / dist;
         for (let s = 0; s < (i === pts.length - 2 ? steps + 1 : steps); s++) {
             const t = s / steps;
             const e = e0 + (e1 - e0) * t;
             const n = n0 + (n1 - n0) * t;
-            const gAlt = gis.sampleElevation(e, n);
-            const isBridge = Boolean(opts.forceBridge) || gAlt < 1.15;
-            const alt = isBridge ? Math.max(gAlt + deckLift, bridgeAlt) : gAlt + deckLift;
-            dense.push({ e, n, gAlt, alt, isBridge });
+            // Sample max terrain elevation across the FULL carriageway width so LiDAR hills NEVER poke through the deck!
+            const gC = gis.sampleElevation(e, n);
+            const gL = gis.sampleElevation(e + pe * hw, n + pn * hw);
+            const gR = gis.sampleElevation(e - pe * hw, n - pn * hw);
+            const gML = gis.sampleElevation(e + pe * hw * 0.5, n + pn * hw * 0.5);
+            const gMR = gis.sampleElevation(e - pe * hw * 0.5, n - pn * hw * 0.5);
+            const gMax = Math.max(gC, gL, gR, gML, gMR);
+            const gMin = Math.min(gC, gL, gR);
+            const isBridge = Boolean(opts.forceBridge) || gC < 1.15;
+            const minDeck = isBridge ? Math.max(gMax + 0.55, bridgeAlt) : gMax + deckLift;
+            dense.push({ e, n, uM: accU + t * dist, gMax, gMin, alt: minDeck, isBridge });
         }
+        accU += dist;
     }
     if (dense.length < 2) return;
+    const totalLen = Math.max(accU, 0.1);
 
-    // Gentle longitudinal vertical smoothing so roads glide smoothly over LiDAR undulations
-    for (let pass = 0; pass < 7; pass++) {
-        for (let i = 1; i < dense.length - 1; i++) {
-            const sm = 0.25 * dense[i - 1]!.alt + 0.5 * dense[i]!.alt + 0.25 * dense[i + 1]!.alt;
-            dense[i]!.alt = dense[i]!.isBridge ? Math.max(sm, bridgeAlt) : Math.max(sm, dense[i]!.gAlt + deckLift * 0.65);
+    // Grade-separated road flyover arch lift (e.g. A487 viaduct over roundabout at 13 m ODN!):
+    // rises cleanly +1.35 m at mid-span so underlying roundabout asphalt/sidewalks NEVER clip the bridge deck!
+    if (opts.forceBridge) {
+        for (const d of dense) {
+            if (d.gMax > 3.5) {
+                const frac = d.uM / totalLen;
+                const arch = Math.sin(Math.PI * Math.max(0, Math.min(1, frac)));
+                d.alt = Math.max(d.alt, d.gMax + 0.45 + 1.45 * arch);
+            }
         }
     }
 
-    // Compute smooth per-station perpendicular & 5-vertex cambered cross-section
+    // Gentle longitudinal vertical smoothing while strictly maintaining terrain clearance across every station!
+    for (let pass = 0; pass < 6; pass++) {
+        for (let i = 1; i < dense.length - 1; i++) {
+            const d = dense[i]!;
+            const sm = 0.25 * dense[i - 1]!.alt + 0.5 * d.alt + 0.25 * dense[i + 1]!.alt;
+            const flyArch = opts.forceBridge && d.gMax > 3.5 ? 1.35 * Math.sin(Math.PI * (d.uM / totalLen)) : 0;
+            const floorAlt = d.isBridge ? Math.max(d.gMax + 0.48 + flyArch, bridgeAlt) : d.gMax + Math.max(0.16, deckLift * 0.80);
+            d.alt = Math.max(sm, floorAlt);
+        }
+    }
+
+    // Subtle end-taper on non-bridge urban street endpoints so T-junctions & roundabouts tuck cleanly without hard lips
+    if (!opts.forceBridge && dense.length >= 4) {
+        if (!dense[0]!.isBridge) dense[0]!.alt -= 0.04;
+        if (!dense[dense.length - 1]!.isBridge) dense[dense.length - 1]!.alt -= 0.04;
+    }
+
+    interface Station {
+        e: number; n: number; uM: number; gMin: number; alt: number; isBridge: boolean;
+        pe: number; pn: number;
+        up: Vec3; perpVec: Vec3;
+        pts: Vec3[]; norms: Vec3[]; vs: number[];
+        // Continuous curved bridge parapet & fascia anchor points (left & right!)
+        pLInBot: Vec3; pLInTop: Vec3; pLOutTop: Vec3; pLOutBot: Vec3;
+        pRInBot: Vec3; pRInTop: Vec3; pROutTop: Vec3; pROutBot: Vec3;
+    }
+
+    const pH = opts.railStyle === 'stone' ? 1.05 : opts.railStyle === 'steel' ? 1.05 : 0.90;
+    const pThick = opts.railStyle === 'stone' ? 0.36 : 0.22;
+
     const stations: Station[] = dense.map((d, i) => {
         const prev = dense[Math.max(0, i - 1)]!;
         const next = dense[Math.min(dense.length - 1, i + 1)]!;
@@ -1034,38 +1119,100 @@ function addBngRoadRibbon(
         const pe = -dn / dl;
         const pn = de / dl;
 
-        const eL = d.e + pe * hw, northL = d.n + pn * hw;
-        const eR = d.e - pe * hw, northR = d.n - pn * hw;
-        const eLo = d.e + pe * (hw + vergeW), northLo = d.n + pn * (hw + vergeW);
-        const eRo = d.e - pe * (hw + vergeW), northRo = d.n - pn * (hw + vergeW);
-
-        const gL = gis.sampleElevation(eL, northL);
-        const gR = gis.sampleElevation(eR, northR);
-        const gLo = gis.sampleElevation(eLo, northLo);
-        const gRo = gis.sampleElevation(eRo, northRo);
-
-        const altC = d.alt + (d.isBridge ? 0.04 : 0.07);
-        const altL = d.isBridge ? d.alt : Math.max(gL + 0.06, d.alt - 0.04);
-        const altR = d.isBridge ? d.alt : Math.max(gR + 0.06, d.alt - 0.04);
-        const altLo = d.isBridge ? d.alt - 0.72 : Math.min(gLo - 0.42, altL - 0.52);
-        const altRo = d.isBridge ? d.alt - 0.72 : Math.min(gRo - 0.42, altR - 0.52);
-
-        const [, up] = bngTangentBasis(d.e, d.n);
-        const v0 = wb.relBng(eLo, northLo, altLo);
-        const v1 = wb.relBng(eL, northL, altL);
-        const v2 = wb.relBng(d.e, d.n, altC);
-        const v3 = wb.relBng(eR, northR, altR);
-        const v4 = wb.relBng(eRo, northRo, altRo);
-
-        // Compute smooth cross-slope normals
-        const [east, , north] = bngTangentBasis(d.e, d.n);
+        const [east, up, north] = bngTangentBasis(d.e, d.n);
         const perpVec: Vec3 = [east[0] * pe + north[0] * pn, east[1] * pe + north[1] * pn, east[2] * pe + north[2] * pn];
-        const slopeL = (altL - altLo) / vergeW;
-        const slopeR = (altR - altRo) / vergeW;
-        const nL = unit([up[0] + perpVec[0] * Math.min(1.4, slopeL * 0.7), up[1] + perpVec[1] * Math.min(1.4, slopeL * 0.7), up[2] + perpVec[2] * Math.min(1.4, slopeL * 0.7)]);
-        const nR = unit([up[0] - perpVec[0] * Math.min(1.4, slopeR * 0.7), up[1] - perpVec[1] * Math.min(1.4, slopeR * 0.7), up[2] - perpVec[2] * Math.min(1.4, slopeR * 0.7)]);
-        return { e: d.e, n: d.n, gAlt: d.gAlt, alt: d.alt, isBridge: d.isBridge, pe, pn, v0, v1, v2, v3, v4, nL, nC: up, nR };
+        const negPerp: Vec3 = [-perpVec[0], -perpVec[1], -perpVec[2]];
+
+        const ptOff = (distLeft: number, altM: number): Vec3 => wb.relBng(d.e + pe * distLeft, d.n + pn * distLeft, altM);
+        const gAt = (distLeft: number) => gis.sampleElevation(d.e + pe * distLeft, d.n + pn * distLeft);
+
+        const deckA = d.alt;
+        const crownA = deckA + (d.isBridge ? 0.03 : 0.055);
+        const outerSw = hw + kerbW + swW;
+        const outerSkirt = outerSw + vergeW;
+
+        const altSkirtL = d.isBridge ? deckA - 1.35 : Math.min(gAt(outerSkirt) - 0.55, deckA - 0.65);
+        const altSkirtR = d.isBridge ? deckA - 1.35 : Math.min(gAt(-outerSkirt) - 0.55, deckA - 0.65);
+
+        const nSkirtL = unit([up[0] * 0.65 + perpVec[0] * 0.76, up[1] * 0.65 + perpVec[1] * 0.76, up[2] * 0.65 + perpVec[2] * 0.76]);
+        const nSkirtR = unit([up[0] * 0.65 + negPerp[0] * 0.76, up[1] * 0.65 + negPerp[1] * 0.76, up[2] * 0.65 + negPerp[2] * 0.76]);
+        const nKerbL = unit([up[0] * 0.55 - perpVec[0] * 0.84, up[1] * 0.55 - perpVec[1] * 0.84, up[2] * 0.55 - perpVec[2] * 0.84]);
+        const nKerbR = unit([up[0] * 0.55 + perpVec[0] * 0.84, up[1] * 0.55 + perpVec[1] * 0.84, up[2] * 0.55 + perpVec[2] * 0.84]);
+
+        let profPts: Vec3[];
+        let profNorms: Vec3[];
+        let profVs: number[];
+
+        if (swW > 0.1) {
+            // Taper raised curb & sidewalk smoothly to flush at street endpoints (first/last 5m) so T-junctions & roundabouts NEVER have curbs slicing across intersecting asphalt!
+            const juncFade = d.isBridge ? 1.0 : Math.max(0, Math.min(1, d.uM / 5.5, (totalLen - d.uM) / 5.5));
+            const localSwW = swW * (0.15 + 0.85 * juncFade);
+            const localKerbH = kerbH * juncFade;
+            const localOuterSw = hw + kerbW + localSwW;
+            const localOuterSkirt = localOuterSw + vergeW;
+            const swAlt = deckA + localKerbH;
+            profPts = [
+                ptOff(localOuterSkirt, d.isBridge ? deckA - 1.35 : Math.min(gAt(localOuterSkirt) - 0.55, deckA - 0.55)),
+                ptOff(localOuterSw, swAlt + 0.01 * juncFade),
+                ptOff(hw + kerbW, swAlt),
+                ptOff(hw, deckA),
+                ptOff(0, crownA),
+                ptOff(-hw, deckA),
+                ptOff(-(hw + kerbW), swAlt),
+                ptOff(-localOuterSw, swAlt + 0.01 * juncFade),
+                ptOff(-localOuterSkirt, d.isBridge ? deckA - 1.35 : Math.min(gAt(-localOuterSkirt) - 0.55, deckA - 0.55)),
+            ];
+            profNorms = [nSkirtL, up, nKerbL, up, up, up, nKerbR, up, nSkirtR];
+            profVs = [-2.50, -2.00, -1.14, -1.00, 0.0, 1.00, 1.14, 2.00, 2.50];
+        } else {
+            // 5-vertex rural / Roman / railway profile: buried skirt -> shoulder -> crown -> shoulder -> buried skirt
+            profPts = [
+                ptOff(hw + vergeW, altSkirtL),
+                ptOff(hw, deckA),
+                ptOff(0, crownA),
+                ptOff(-hw, deckA),
+                ptOff(-(hw + vergeW), altSkirtR),
+            ];
+            profNorms = [nSkirtL, up, up, up, nSkirtR];
+            profVs = [-2.40, -1.00, 0.0, 1.00, 2.40];
+        }
+
+        // Continuous welded curved bridge parapet vertices (sits flush outside sidewalk/carriageway!)
+        const pInOff = swW > 0.1 ? outerSw - 0.04 : hw + 0.02;
+        const pOutOff = pInOff + pThick;
+        const pBaseA = deckA + kerbH;
+        const pTopA = pBaseA + pH;
+        const pFasciaBotA = deckA - 1.45;
+
+        return {
+            e: d.e, n: d.n, uM: d.uM, gMin: d.gMin, alt: d.alt, isBridge: d.isBridge,
+            pe, pn, up, perpVec,
+            pts: profPts, norms: profNorms, vs: profVs,
+            pLInBot: ptOff(pInOff, pBaseA),
+            pLInTop: ptOff(pInOff, pTopA),
+            pLOutTop: ptOff(pOutOff, pTopA),
+            pLOutBot: ptOff(pOutOff, pFasciaBotA),
+            pRInBot: ptOff(-pInOff, pBaseA),
+            pRInTop: ptOff(-pInOff, pTopA),
+            pROutTop: ptOff(-pOutOff, pTopA),
+            pROutBot: ptOff(-pOutOff, pFasciaBotA),
+        };
     });
+
+    const mkRoadMat = (uM: number, vNorm: number, isBridgeSeg: boolean): PropMaterial => ({
+        color: mat.color,
+        roughness: Math.max(1.0, widthM),
+        metallic: -roadCode,
+        emissive: [uM, vNorm, isBridgeSeg ? 2.0 : surfFlags],
+    });
+
+    const useStoneParapet = opts.railStyle === 'stone';
+    const rawParapetMat = opts.railStyle === 'steel' ? MAT.ironDark : opts.railStyle === 'timber' ? MAT.oakTimber : vergeMat;
+    const mkParapetMat = (uM: number, vH: number): PropMaterial => (
+        useStoneParapet
+            ? { color: vergeMat.color, roughness: Math.max(1.0, widthM), metallic: -14, emissive: [uM, vH, 2.0] }
+            : rawParapetMat
+    );
 
     let lastPier = -100;
     let cum = 0;
@@ -1074,36 +1221,51 @@ function addBngRoadRibbon(
         const a = stations[i]!;
         const b = stations[i + 1]!;
         const segLen = Math.hypot(b.e - a.e, b.n - a.n);
-        if (segLen < 0.15) continue;
+        if (segLen < 0.12) continue;
         cum += segLen;
+        const isBridgeSeg = a.isBridge || b.isBridge;
 
-        // 4 continuous welded strips: left verge, left carriageway, right carriageway, right verge!
-        wb.addSmoothOutwardQuad(a.v0, a.nL, b.v0, b.nL, b.v1, b.nC, a.v1, a.nC, a.isBridge || b.isBridge ? vergeMat : MAT.roadVerge);
-        wb.addSmoothOutwardQuad(a.v1, a.nC, b.v1, b.nC, b.v2, b.nC, a.v2, a.nC, mat);
-        wb.addSmoothOutwardQuad(a.v2, a.nC, b.v2, b.nC, b.v3, b.nC, a.v3, a.nC, mat);
-        wb.addSmoothOutwardQuad(a.v3, a.nC, b.v3, b.nC, b.v4, b.nR, a.v4, a.nR, a.isBridge || b.isBridge ? vergeMat : MAT.roadVerge);
+        // Sweep all continuous welded cross-section strips (9-vertex sidewalks/curbs/carriageway OR 5-vertex rural/rail)!
+        for (let k = 0; k < a.pts.length - 1; k++) {
+            wb.addUvQuad(
+                a.pts[k]!, a.norms[k]!, mkRoadMat(a.uM, a.vs[k]!, isBridgeSeg),
+                b.pts[k]!, b.norms[k]!, mkRoadMat(b.uM, b.vs[k]!, isBridgeSeg),
+                b.pts[k + 1]!, b.norms[k + 1]!, mkRoadMat(b.uM, b.vs[k + 1]!, isBridgeSeg),
+                a.pts[k + 1]!, a.norms[k + 1]!, mkRoadMat(a.uM, a.vs[k + 1]!, isBridgeSeg),
+            );
+        }
 
-        // Continuous bridge parapets & spaced piers strictly over water/bridge sections
-        if (a.isBridge || b.isBridge) {
-            const pH = opts.railStyle === 'stone' ? 1.10 : opts.railStyle === 'steel' ? 1.15 : 0.95;
-            const me = 0.5 * (a.e + b.e);
-            const mn = 0.5 * (a.n + b.n);
-            const ma = 0.5 * (a.alt + b.alt);
-            const yaw = -Math.atan2(b.n - a.n, b.e - a.e);
-            const pe = 0.5 * (a.pe + b.pe);
-            const pn = 0.5 * (a.pn + b.pn);
-            const parapetMat = opts.railStyle === 'steel' ? MAT.ironDark : opts.railStyle === 'timber' ? MAT.oakTimber : vergeMat;
-            for (const side of [-1, 1]) {
-                wb.addBngBox(me + pe * side * (hw + 0.14), mn + pn * side * (hw + 0.14), ma - 0.25, segLen + 0.22, pH + 0.25, 0.34, yaw, parapetMat);
-            }
-            if (cum - lastPier >= 12) {
+        // Continuous welded curved bridge parapets & viaduct masonry fascia (ZERO choppy discrete Lego boxes!)
+        if (isBridgeSeg && opts.railStyle !== 'none') {
+            const nLOut = a.perpVec;
+            const nLIn: Vec3 = [-nLOut[0], -nLOut[1], -nLOut[2]];
+            const nROut = nLIn;
+            const nRIn = nLOut;
+
+            // Left parapet: inner face, top coping cap, outer viaduct fascia wall
+            wb.addUvQuad(a.pLInBot, nLIn, mkParapetMat(a.uM, 0), b.pLInBot, nLIn, mkParapetMat(b.uM, 0), b.pLInTop, nLIn, mkParapetMat(b.uM, pH), a.pLInTop, nLIn, mkParapetMat(a.uM, pH));
+            wb.addUvQuad(a.pLInTop, a.up, mkParapetMat(a.uM, pH), b.pLInTop, b.up, mkParapetMat(b.uM, pH), b.pLOutTop, b.up, mkParapetMat(b.uM, pH + pThick), a.pLOutTop, a.up, mkParapetMat(a.uM, pH + pThick));
+            wb.addUvQuad(a.pLOutBot, nLOut, mkParapetMat(a.uM, -1.45), b.pLOutBot, nLOut, mkParapetMat(b.uM, -1.45), b.pLOutTop, nLOut, mkParapetMat(b.uM, pH), a.pLOutTop, nLOut, mkParapetMat(a.uM, pH));
+
+            // Right parapet: inner face, top coping cap, outer viaduct fascia wall
+            wb.addUvQuad(a.pRInBot, nRIn, mkParapetMat(a.uM, 0), b.pRInBot, nRIn, mkParapetMat(b.uM, 0), b.pRInTop, nRIn, mkParapetMat(b.uM, pH), a.pRInTop, nRIn, mkParapetMat(a.uM, pH));
+            wb.addUvQuad(a.pRInTop, a.up, mkParapetMat(a.uM, pH), b.pRInTop, b.up, mkParapetMat(b.uM, pH), b.pROutTop, b.up, mkParapetMat(b.uM, pH + pThick), a.pROutTop, a.up, mkParapetMat(a.uM, pH + pThick));
+            wb.addUvQuad(a.pROutBot, nROut, mkParapetMat(a.uM, -1.45), b.pROutBot, nROut, mkParapetMat(b.uM, -1.45), b.pROutTop, nROut, mkParapetMat(b.uM, pH), a.pROutTop, nROut, mkParapetMat(a.uM, pH));
+
+            // Bridge piers only where deck spans significantly above river/valley floor
+            if (cum - lastPier >= 13 && (a.alt - a.gMin) > 1.8) {
                 lastPier = cum;
-                const pierH = Math.max(4.8, ma - a.gAlt + 3.0);
+                const me = 0.5 * (a.e + b.e);
+                const mn = 0.5 * (a.n + b.n);
+                const ma = 0.5 * (a.alt + b.alt);
+                const yaw = -Math.atan2(b.n - a.n, b.e - a.e);
+                const pe = 0.5 * (a.pe + b.pe);
+                const pn = 0.5 * (a.pn + b.pn);
+                const pierH = Math.max(4.6, ma - a.gMin + 2.8);
                 if (opts.railStyle === 'stone') {
-                    wb.addBngBox(me, mn, ma - 0.72 - pierH, 1.9, pierH, widthM * 0.94, yaw, vergeMat);
-                    wb.addBngPolygonTower(me + pe * (hw + 0.35), mn + pn * (hw + 0.35), ma - 0.72 - pierH, 1.15, 0.98, pierH + 0.3, 3, vergeMat, -yaw);
-                    wb.addBngPolygonTower(me - pe * (hw + 0.35), mn - pn * (hw + 0.35), ma - 0.72 - pierH, 1.15, 0.98, pierH + 0.3, 3, vergeMat, -yaw + Math.PI);
-                    wb.addBngBox(me, mn, ma - 1.85, 4.4, 1.15, widthM * 0.92, yaw, vergeMat);
+                    wb.addBngBox(me, mn, ma - 0.85 - pierH, 1.9, pierH, widthM * 0.96, yaw, vergeMat);
+                    wb.addBngPolygonTower(me + pe * (hw + swW + 0.25), mn + pn * (hw + swW + 0.25), ma - 0.85 - pierH, 1.10, 0.95, pierH + 0.2, 3, vergeMat, -yaw);
+                    wb.addBngPolygonTower(me - pe * (hw + swW + 0.25), mn - pn * (hw + swW + 0.25), ma - 0.85 - pierH, 1.10, 0.95, pierH + 0.2, 3, vergeMat, -yaw + Math.PI);
                 } else if (opts.railStyle === 'timber') {
                     for (const side of [-0.72, 0, 0.72]) {
                         wb.addBngPolygonTower(me + pe * side * hw, mn + pn * side * hw, ma - 0.65 - pierH, 0.24, 0.20, pierH + 0.65, 6, MAT.oakTimber);
@@ -1111,7 +1273,7 @@ function addBngRoadRibbon(
                     wb.addBngBeam(me - pe * hw * 0.72, mn - pn * hw * 0.72, ma - 2.8, me + pe * hw * 0.72, mn + pn * hw * 0.72, ma - 0.6, 0.20, MAT.oakTimber);
                     wb.addBngBeam(me + pe * hw * 0.72, mn + pn * hw * 0.72, ma - 2.8, me - pe * hw * 0.72, mn - pn * hw * 0.72, ma - 0.6, 0.20, MAT.oakTimber);
                 } else {
-                    wb.addBngBox(me, mn, ma - 0.65 - pierH, 1.4, pierH, widthM * 0.85, yaw, MAT.welshStone);
+                    wb.addBngBox(me, mn, ma - 0.75 - pierH, 1.4, pierH, widthM * 0.88, yaw, MAT.welshStone);
                 }
             }
         }
@@ -1469,7 +1631,7 @@ function buildCaernarfonCastleAndWalls(
                 h,
                 medWallMats[b.id % medWallMats.length]!,
                 medRoofMats[b.id % medRoofMats.length]!,
-                { pitchMaxM: 1.85, ridgeM: b.ridge ? b.ridge * 0.75 : undefined, facadeStyle: 5 },
+                { pitchMaxM: 1.85, ridgeM: b.ridge ? b.ridge * 0.75 : undefined, facadeStyle: 5, edgeRoles: b.edges },
             );
         }
 
@@ -1561,6 +1723,7 @@ function buildExtrudedOsmTown(
             ridgeM: b.ridge,
             flatOnly: isLargeFlat && mode === 'modern_2026',
             facadeStyle,
+            edgeRoles: b.edges,
         });
         bldCount++;
     }
@@ -1659,69 +1822,100 @@ function buildEraRoads(gis: GisGpuResources, era: HistoricalEra): PropInstance {
             [248473, 362349], [248395, 362362], [248265, 362388], [248115, 362418],
             [247990, 362442], [247942, 362468], [247888, 362488], [247740, 362458], [247550, 362385],
         ];
-        addBngRoadRibbon(wb, gis, sarnHelenSW, 4.8, MAT.cobbleRoad, MAT.romanStone, { bridgeMinAlt: 3.4, railStyle: 'timber' });
+        addBngRoadRibbon(wb, gis, sarnHelenSW, 4.8, MAT.cobbleRoad, MAT.romanStone, { bridgeMinAlt: 3.6, railStyle: 'timber', roadCode: 12, sidewalkW: 0 });
 
         // Authentic surveyed OSM Roman road running NE out of Segontium NE gate (`osm-historic.json`: [248589, 362473] -> [249260, 362808])!
         const romanRoadNE: Array<[number, number]> = [
             [248569, 362447], [248589, 362473], [248820, 362588], [249060, 362708], [249260, 362808],
         ];
-        addBngRoadRibbon(wb, gis, romanRoadNE, 4.4, MAT.earthTrack, MAT.romanDarkStone, { railStyle: 'none' });
+        addBngRoadRibbon(wb, gis, romanRoadNE, 4.4, MAT.earthTrack, MAT.romanDarkStone, { railStyle: 'none', roadCode: 12, sidewalkW: 0 });
 
         // Vicus approach lane out of Segontium NW gate
         addBngRoadRibbon(wb, gis, [
             [248463, 362456], [248400, 362510], [248340, 362558],
-        ], 3.8, MAT.earthTrack, MAT.romanDarkStone, { railStyle: 'none' });
+        ], 3.8, MAT.earthTrack, MAT.romanDarkStone, { railStyle: 'none', roadCode: 12, sidewalkW: 0 });
     } else if (era === 'medieval_1315ad') {
         // Royal King's Road descending from Porth Mawr / Y Maes across Medieval Stone Arch Bridge over Seiont
         const kingRoad: Array<[number, number]> = [
             [247908, 362825], [247945, 362745], [247952, 362645], [247958, 362535],
             [247964, 362468], [247968, 362395], [247962, 362295], [247925, 362160],
         ];
-        addBngRoadRibbon(wb, gis, kingRoad, 5.2, MAT.cobbleRoad, MAT.edwardLimestone, { bridgeMinAlt: 4.8, railStyle: 'stone' });
+        addBngRoadRibbon(wb, gis, kingRoad, 5.2, MAT.cobbleRoad, MAT.edwardLimestone, { bridgeMinAlt: 4.8, railStyle: 'stone', roadCode: 11, sidewalkW: 0.75 });
 
         // Quarry supply track from Castle East Gate up to robbed Segontium ruins
         addBngRoadRibbon(wb, gis, [
             [247945, 362685], [248120, 362595], [248320, 362495], [248465, 362428],
-        ], 3.8, MAT.earthTrack, MAT.dryStoneWall, { railStyle: 'none' });
+        ], 3.8, MAT.earthTrack, MAT.dryStoneWall, { railStyle: 'none', roadCode: 12, sidewalkW: 0 });
 
         // Real intra-mural medieval cobble lanes (`Stryd Fawr` & `Stryd y Castell`)
-        addBngRoadRibbon(wb, gis, [[247708, 362820], [247808, 362819], [247904, 362826]], 4.0, MAT.cobbleRoad, MAT.edwardLimestone, { railStyle: 'none', smoothCorners: false });
-        addBngRoadRibbon(wb, gis, [[247805, 362707], [247808, 362819], [247820, 362936]], 3.8, MAT.cobbleRoad, MAT.edwardLimestone, { railStyle: 'none', smoothCorners: false });
+        addBngRoadRibbon(wb, gis, [[247708, 362820], [247808, 362819], [247904, 362826]], 4.0, MAT.cobbleRoad, MAT.edwardLimestone, { railStyle: 'none', smoothCorners: false, roadCode: 11, sidewalkW: 0.80 });
+        addBngRoadRibbon(wb, gis, [[247805, 362707], [247808, 362819], [247820, 362936]], 3.8, MAT.cobbleRoad, MAT.edwardLimestone, { railStyle: 'none', smoothCorners: false, roadCode: 11, sidewalkW: 0.80 });
     } else if (era === 'victorian_1890') {
         // Real Pont yr Aber Swing Bridge connecting North-bank Slate Quay to Coed Helen!
-        addBngRoadRibbon(wb, gis, pontYrAber, 3.8, MAT.welshStone, MAT.ironDark, { bridgeMinAlt: 4.2, railStyle: 'steel', forceBridge: true, smoothCorners: false });
+        addBngRoadRibbon(wb, gis, pontYrAber, 3.8, MAT.welshStone, MAT.ironDark, { bridgeMinAlt: 4.2, railStyle: 'steel', forceBridge: true, smoothCorners: false, roadCode: 11, sidewalkW: 0.65 });
 
         // Real Welsh Highland / Nantlle Narrow-Gauge Slate Railway traced directly from OSM railway polylines!
         const whrWays = gis.osmRoads.filter((r) => r.railway);
-        if (whrWays.length > 0) {
-            for (const rw of whrWays) {
-                addBngRoadRibbon(wb, gis, rw.pts, 2.5, MAT.blueSlateStack, MAT.ironDark, { bridgeMinAlt: 3.8, railStyle: 'steel', deckLift: 0.24, smoothCorners: false, stepM: 3.0 });
+        for (const rw of whrWays) {
+            for (const seg of clipPolylineToBounds(rw.pts, 247150, 249100, 361650, 363600)) {
+                addBngRoadRibbon(wb, gis, seg, 2.6, MAT.blueSlateStack, MAT.ironDark, { bridgeMinAlt: 4.0, railStyle: 'steel', deckLift: 0.28, smoothCorners: false, stepM: 3.0, roadCode: 13, sidewalkW: 0 });
             }
         }
         // Quay spur connecting Welsh Highland terminal (`[248010, 362556]`) right onto North-bank Slate Quay!
-        addBngRoadRibbon(wb, gis, [[248010, 362556], [247925, 362575], [247835, 362598], [247735, 362614]], 2.5, MAT.blueSlateStack, MAT.ironDark, { railStyle: 'steel', deckLift: 0.20, smoothCorners: false });
+        addBngRoadRibbon(wb, gis, [[248010, 362556], [247925, 362575], [247835, 362598], [247735, 362614]], 2.5, MAT.blueSlateStack, MAT.ironDark, { railStyle: 'steel', deckLift: 0.26, smoothCorners: false, roadCode: 13, sidewalkW: 0 });
 
-        // Real OSM main town arteries (`Pool Street`, `Constantine Road`, `Ffordd Santes Helen`, `Stryd Fawr`, `Stryd yr Eglwys`)
-        const keepNames = /Pool Street|Constantine Road|Ffordd Santes Helen|Stryd Fawr|Stryd yr Eglwys|Stryd y Castell|Y Maes|Pen Deitsh|Bangor Street|Crown Street/i;
+        // Real OSM Victorian town streets with authentic granite cobbles, curbs & flagstone sidewalks!
+        const keepNames = /Pool Street|Constantine Road|Ffordd Santes Helen|Stryd Fawr|Stryd yr Eglwys|Stryd y Castell|Y Maes|Pen Deitsh|Bangor Street|Crown Street|Bridge Street|Castle Ditch|Northgate/i;
         for (const r of gis.osmRoads) {
             if (r.railway) continue;
             if (!r.name || !keepNames.test(r.name)) continue;
-            addBngRoadRibbon(wb, gis, r.pts, Math.min(6.4, r.width), MAT.cobbleRoad, MAT.welshStone, { bridgeMinAlt: 4.6, railStyle: 'stone', smoothCorners: false, stepM: 3.0 });
+            for (const seg of clipPolylineToBounds(r.pts, 247250, 249000, 361900, 363350)) {
+                addBngRoadRibbon(wb, gis, seg, Math.min(6.4, Math.max(3.8, r.width)), MAT.cobbleRoad, MAT.welshStone, { bridgeMinAlt: 4.6, railStyle: 'stone', smoothCorners: false, stepM: 3.0, roadCode: 11, sidewalkW: 1.15 });
+            }
         }
     } else {
-        // 2026 MODERN: Real Esri satellite orthophoto displays EVERY modern asphalt road, car park & lane marking!
-        // We ONLY build real 3D physical bridges over water/valleys (zero z-fighting road ribbons on flat satellite ground!).
-        addBngRoadRibbon(wb, gis, pontYrAber, 3.8, MAT.asphaltRoad, MAT.ironDark, { bridgeMinAlt: 4.2, railStyle: 'steel', forceBridge: true, smoothCorners: false });
+        // 2026 MODERN: Complete High-Fidelity Procedural UK Street Network (Asphalt, Tire Wear, Dashed Centerlines,
+        // Double-Yellows, Raised Granite Curbs, Flagstone Sidewalks, Curved Stone Viaducts & Narrow-Gauge Rail!)
+        addBngRoadRibbon(wb, gis, pontYrAber, 3.8, MAT.asphaltRoad, MAT.ironDark, { bridgeMinAlt: 4.2, railStyle: 'steel', forceBridge: true, smoothCorners: false, roadCode: 10, sidewalkW: 0.75, layerBiasM: 0.04 });
+
         for (const r of gis.osmRoads) {
-            if (!r.bridge) continue;
             if (r.name === 'Pont yr Aber') continue;
-            if (r.width < 2.4 && !r.railway) continue;
-            addBngRoadRibbon(
-                wb, gis, r.pts, Math.max(2.6, r.width),
-                r.railway ? MAT.blueSlateStack : MAT.asphaltRoad,
-                r.railway ? MAT.ironDark : MAT.welshStone,
-                { bridgeMinAlt: 4.5, railStyle: r.railway ? 'steel' : 'stone', forceBridge: true, smoothCorners: false, stepM: 2.5 },
-            );
+            const hw = r.highway;
+            // Render all true drivable streets, historic pedestrian streets, bridges & narrow-gauge railways inside the 2 km core
+            const isRail = Boolean(r.railway);
+            const isMain = hw === 'primary' || hw === 'secondary' || hw === 'tertiary';
+            const isLocal = hw === 'unclassified' || hw === 'residential' || hw === 'living_street';
+            const isPed = hw === 'pedestrian';
+            if (!isRail && !isMain && !isLocal && !isPed && !r.bridge) continue;
+            if (!isRail && r.width < 2.2) continue;
+
+            const clipped = clipPolylineToBounds(r.pts, 247150, 249100, 361650, 363600);
+            for (const seg of clipped) {
+                if (isRail) {
+                    addBngRoadRibbon(wb, gis, seg, 2.6, MAT.blueSlateStack, MAT.ironDark, {
+                        bridgeMinAlt: 4.4, railStyle: 'steel', forceBridge: r.bridge, deckLift: 0.28,
+                        smoothCorners: false, stepM: 3.2, roadCode: 13, sidewalkW: 0, layerBiasM: 0.06,
+                    });
+                } else if (isPed) {
+                    addBngRoadRibbon(wb, gis, seg, Math.min(5.2, Math.max(3.2, r.width)), MAT.cobbleRoad, MAT.welshStone, {
+                        bridgeMinAlt: 4.4, railStyle: 'stone', forceBridge: r.bridge,
+                        smoothCorners: false, stepM: 3.2, roadCode: 11, sidewalkW: 0.85, layerBiasM: -0.02,
+                    });
+                } else if (isMain) {
+                    const layerBiasM = hw === 'primary' ? 0.09 : hw === 'secondary' ? 0.06 : 0.03;
+                    addBngRoadRibbon(wb, gis, seg, Math.min(8.6, Math.max(5.8, r.width)), MAT.asphaltRoad, MAT.welshStone, {
+                        bridgeMinAlt: 4.8, railStyle: 'stone', forceBridge: r.bridge,
+                        smoothCorners: false, stepM: r.bridge ? 2.2 : 3.2, roadCode: 10,
+                        sidewalkW: r.bridge ? 1.25 : 1.55, urbanMarkings: true, layerBiasM,
+                    });
+                } else {
+                    addBngRoadRibbon(wb, gis, seg, Math.min(6.0, Math.max(3.8, r.width)), MAT.asphaltRoad, MAT.welshStone, {
+                        bridgeMinAlt: 4.5, railStyle: 'stone', forceBridge: r.bridge,
+                        smoothCorners: false, stepM: r.bridge ? 2.2 : 3.6, roadCode: 10,
+                        sidewalkW: r.bridge ? 0.95 : 1.15, urbanMarkings: false, layerBiasM: -0.02,
+                    });
+                }
+            }
         }
     }
 
@@ -1731,8 +1925,8 @@ function buildEraRoads(gis: GisGpuResources, era: HistoricalEra): PropInstance {
             : era === 'medieval_1315ad'
                 ? 'Smooth Medieval Cobble Lanes, Intra-Mural Streets & Stone Arch Bridge'
                 : era === 'victorian_1890'
-                    ? 'Pont yr Aber Swing Bridge, Real OSM Welsh Highland Railway & Victorian Streets'
-                    : '2026 Surveyed 3D Bridges over Satellite-Draped Road Network',
+                    ? 'Pont yr Aber Swing Bridge, Real OSM Welsh Highland Railway & Victorian Cobble Streets'
+                    : '2026 Full UK Asphalt Street Network, Raised Granite Curbs, Flagstone Sidewalks & Smooth Bridges',
     });
 }
 
