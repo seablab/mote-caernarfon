@@ -642,6 +642,8 @@ async function start(loading: Loading): Promise<void> {
         build: lever('build'),
         bounce: lever('bounce'),
         exposure: lever('exposure'),
+        ao: (value?: number) => { if (value !== undefined && value >= 0) look.ao = value; return look.ao; },
+        bloom: (value?: number) => { if (value !== undefined && value >= 0) look.bloom = value; return look.bloom; },
         haze: (value?: number) => { if (value !== undefined && value >= 0) look.haze = value; return look.haze; },
         skyline: (on?: boolean) => { look.skyline = on ?? look.skyline; return look.skyline; },
         upscale: (on?: boolean) => { look.upscale = on ?? look.upscale; return look.upscale; },
@@ -696,7 +698,7 @@ async function start(loading: Loading): Promise<void> {
                 panel.row('Drawn inside', `${renderer.width} x ${renderer.height}`);
                 panel.row('Shown at', `${canvas.width} x ${canvas.height}`);
                 stage.rows(panel);
-                const names = ['choose', 'build', 'charts', 'air', 'cut', 'hull', 'splat', 'wide', 'shade', 'filter', 'props', 'upscale', 'present'];
+                const names = ['choose', 'build', 'charts', 'air', 'cut', 'hull', 'splat', 'wide', 'shade', 'filter', 'props', 'vbao', 'upscale', 'present'];
                 names.forEach((name, i) => {
                     const t = renderer.timer.mean.get(name);
                     if (t !== undefined) panel.row(name[0]!.toUpperCase() + name.slice(1), `${t.toFixed(2)} ms`, i === 0);

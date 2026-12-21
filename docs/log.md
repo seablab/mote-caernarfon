@@ -3,6 +3,39 @@
 What was measured and decided, newest first. The card is an RTX 3080, the browser Chrome 159, the picture 2560 x 1440,
 unless a line says otherwise.
 
+## 2026-12-21: recessed window reveals, visibility bitmask occlusion, and jittered water reflections
+
+Street facades in `src/shaders/props.wgsl` had three plain faults close up: ground-floor door bays fell through to the window
+branch above 2.25 m and drew half a sash window on top of front doors; rough masonry normal maps bled across painted timber
+doors, shopfronts, and sash frames; and windows sat flush at 0 cm depth on flat wall quads with no reveal jambs or interior
+room depth. Alongside that, streets had no contact shadow where extruded walls met flagstone pavements or granite kerbs, and
+the 8 fixed reflection distances on River Seiont water left eight horizontal bands.
+
+- **3D raymarched window and doorway reveals (`src/shaders/props.wgsl`):** each window opening now intersects the view ray with
+  an 18 cm recessed masonry box in wall tangent space (`t_dir`, `b_dir`, `-n`) without adding triangles. Rays that strike the
+  side jamb, lintel soffit, or inner sill shade dressed reveal stone with rotated 3D normals and analytical sun-aperture shadows;
+  rays that reach the inset sash frame trace further into a 2.6 x 2.5 x 2.65 m interior room per window, behind double-pane
+  glazing (`f0 = 0.095`, `rough = 0.045`) with curtains and evening room lamps. Ground-floor door bays (`else if (is_door_bay)`)
+  own their whole storey bay with a 14 cm recessed reveal, dressed stone lintel, glazed fanlight, and smooth four-panel painted
+  timber door with brass hardware. External wall corners gained alternating dressed limestone quoins, masonry and slate roofs use
+  dual-scale rotated stochastic PBR lookups to break up tiling, and British rolled tarmac gained damp post-rain sheen patches.
+- **Jittered exponential water reflections (`src/shaders/props.wgsl`):** replaced the 8 fixed distances with a 14-step spatial
+  interleaved-gradient-noise exponential raymarch and secant UV refinement into `scene_copy`, removing the horizontal bands
+  while keeping a still picture when the eye and clock stand still.
+- **Visibility bitmask occlusion, colour bleed, and dual-lobe highlight glow (`src/shaders/vbao.wgsl`, `src/gpu/props.ts`):**
+  one compute pass after `props` and `props-water`, binding 0 storage buffers and allocating 0 extra textures by reusing
+  `props-reflection-copy` and 32-bit `props-depth`. Four azimuthal slices (eight directions, four radial steps) fill a 32-bit
+  hemisphere sector mask around each pixel's tangent plane, weighting single-bounce neighbour colour by newly blocked sectors,
+  followed by a two-lobe bilinear glow above exposure-scaled luminance 1.18. Controlled by `Frame.ao` (`mote.ao`, default 1)
+  and `Frame.bloom` (`mote.bloom`, default 1); turned off under `PLAIN_LIGHT`. A ground start compiles 75 shader modules and
+  programs (`PROGRAMS` in `src/loading.ts`, up from 73).
+
+On an Apple M5 in Chrome 159 at 1920 x 1080, `vbao` costs 5.8 ms with exact timestamps enabled and console trouble empty.
+By hand: open `?era=modern_2026`, fly to `SH 4792 6270` (`mote.flyBng([247925.8, 362700.1, 1.72], [247944.0, 362700.95, 2.15], true)`),
+and check that every red or green door has solid masonry above its lintel, every window shows an 18 cm stone jamb and 3D room
+interior as you strafe past, and `mote.ao(0)` vs `mote.ao(1)` switches the wall-to-pavement crease cleanly; then press `3` and
+click `Walk: Castle` to check that River Seiont reflects Eagle Tower without horizontal stripes.
+
 ## 2026-12-19: every pass fits in eight storage buffers
 
 No pass binds more than 8 storage buffers in one shader stage now, the WebGPU default that every card offers, so the

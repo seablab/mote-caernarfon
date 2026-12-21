@@ -42,6 +42,10 @@ export interface Look {
     bounce: number;
     /** Brightness of the picture, on top of what the eye gets used to. */
     exposure: number;
+    /** Strength of screen-space visibility bitmask occlusion and colour bleed on nearby geometry. */
+    ao: number;
+    /** Strength of dual-lobe highlight glow. */
+    bloom: number;
     /** Draw every page and every splat, whatever the pixels can use. */
     everything: boolean;
     showPages: boolean;
@@ -78,7 +82,7 @@ export const DEFAULT_LOOK: Readonly<Look> = {
     radius: 1.1, spacing: 1, widest: 96, blend: 0.35, sun: [-0.52, 0.66, -0.54],
     everything: false, showPages: false, magenta: false, closing: true, filter: true,
     slide: true, detail: 1.5, build: 384, pops: false, upscale: true, shownDetail: 1,
-    plain: false, shadows: true, skyline: true, haze: 1, bounce: 1, exposure: 1,
+    plain: false, shadows: true, skyline: true, haze: 1, bounce: 1, exposure: 1, ao: 1, bloom: 1,
     demMode: false, eraForest: 0, eraPasture: 0, eraUrban: 0, eraIndustrial: 0, eraOrtho: 0,
 };
 
@@ -433,6 +437,8 @@ export class Renderer {
         const lat0 = centerWgs.lat * (Math.PI / 180);
         const lon0 = centerWgs.lon * (Math.PI / 180);
         r.set('earth_trig', [Math.sin(lat0), Math.cos(lat0), Math.sin(lon0), Math.cos(lon0)]);
+        r.set('ao', real ? look.ao : 0);
+        r.set('bloom', real ? look.bloom : 0);
         this.gpu.device.queue.writeBuffer(this.uniform, 0, r.bytes);
     }
 
@@ -544,6 +550,7 @@ export class Renderer {
             run('pop meter', p.pops, this.popGroup!, ...tiles);
         }
         if (this.props.list().length > 0 || this.instanced.hasBatches()) {
+            const runVbao = !!scene.ground && !this.look.plain && (this.look.ao > 0 || this.look.bloom > 0);
             this.props.draw(
                 encoder,
                 timer.pass('props').timestampWrites,
@@ -554,6 +561,7 @@ export class Renderer {
                 this.air.looks,
                 this.pbr ?? this.fallbackPbr,
                 this.instanced,
+                runVbao ? named('vbao') : undefined,
             );
         }
         if (upscale) this.upscaler.gather(encoder, named('upscale'), this.uniform, this.smoothed!, view, 0.5 * height / Math.tan(view.fov * 0.5), this.exposure);

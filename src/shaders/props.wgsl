@@ -71,16 +71,18 @@ fn pbr_lit(albedo: vec3f, n: vec3f, roughness: f32, metallic: f32, view: vec3f, 
     let nh = max(dot(n, h), 0.0);
     let vh = clamp(dot(v, h), 0.0, 1.0);
 
-    let f0 = mix(vec3f(0.04), albedo, metal);
-    let fresnel = f0 + (vec3f(1.0) - f0) * pow(1.0 - vh, 5.0);
+    let is_glass = rough < 0.08 && metal < 0.05;
+    let base_f0 = select(vec3f(0.04), vec3f(0.095), is_glass);
+    let f0 = mix(base_f0, albedo, metal);
+    let fresnel = f0 + (vec3f(1.0) - f0) * pow(clamp(1.0 - vh, 0.0, 1.0), 5.0);
     let a2 = rough * rough * rough * rough;
     let denom = nh * nh * (a2 - 1.0) + 1.0;
     let k = (rough + 1.0) * (rough + 1.0) / 8.0;
     let spec_scalar = min(a2 / (3.14159 * denom * denom) / (4.0 * (nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)), 40.0);
     let diffuse_albedo = albedo * (1.0 - metal);
 
-    let env_fresnel = f0 + (max(vec3f(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0);
-    let env_spec = mirrored * env_fresnel * mix(0.25, 1.0, 1.0 - rough * 0.75);
+    let env_fresnel = f0 + (max(vec3f(1.0 - rough), f0) - f0) * pow(clamp(1.0 - nv, 0.0, 1.0), select(5.0, 3.6, is_glass));
+    let env_spec = mirrored * env_fresnel * mix(0.28, 1.0, 1.0 - rough * 0.72);
 
     return diffuse_albedo * (sun * nl * 0.3183 + around) + fresnel * sun * nl * spec_scalar + env_spec;
 }
@@ -128,18 +130,37 @@ fn p_noise3(p: vec3f) -> f32 {
     );
 }
 
+struct PbrSample { col : vec3f, n : vec3f, arm : vec4f }
+
+// Dual-scale rotated PBR lookup so long castle curtains, terraced houses, and slate roofs never tile visibly.
+fn sample_pbr_stochastic(uv: vec2f, layer: i32, mip: f32, macro_noise: f32) -> PbrSample {
+    let c1 = textureSampleLevel(pbr_albedo, pbr_sampler, uv, layer, mip).rgb;
+    let n1 = textureSampleLevel(pbr_normal, pbr_sampler, uv, layer, mip).xyz * 2.0 - 1.0;
+    let a1 = textureSampleLevel(pbr_arm, pbr_sampler, uv, layer, mip);
+
+    // Rotate second lookup by 1 radian and scale by golden ratio 0.618, then rotate tangent normal back.
+    let uv2 = vec2f(uv.x * 0.5403 - uv.y * 0.8415, uv.x * 0.8415 + uv.y * 0.5403) * 0.618 + vec2f(3.71, 7.13);
+    let c2 = textureSampleLevel(pbr_albedo, pbr_sampler, uv2, layer, mip + 0.5).rgb;
+    let n2_raw = textureSampleLevel(pbr_normal, pbr_sampler, uv2, layer, mip + 0.5).xyz * 2.0 - 1.0;
+    let a2 = textureSampleLevel(pbr_arm, pbr_sampler, uv2, layer, mip + 0.5);
+    let n2 = vec3f(n2_raw.x * 0.5403 + n2_raw.y * 0.8415, -n2_raw.x * 0.8415 + n2_raw.y * 0.5403, n2_raw.z);
+
+    let w = smoothstep(0.32, 0.68, macro_noise);
+    return PbrSample(mix(c1, c2, w), normalize(mix(n1, n2, w)), mix(a1, a2, w));
+}
+
 struct PropDetail { albedo : vec3f, normal : vec3f, rough : f32, ao : f32, emissive : vec3f, metallic : f32 }
 
-// Generalizable Procedural Architectural Facade PBR Shader (0 extra triangles, 0 extra textures!):
+// Generalizable Procedural Architectural Facade PBR Shader (0 extra triangles, 0 extra textures):
 // Encoded when in.emissive.a in (-7.5, -0.5):
 //   - edge_len = base_rough (> 0.0, metres along this wall face)
 //   - u_wall   = emissive_in.x (0..edge_len, exact horizontal metres from wall corner)
 //   - v_wall   = emissive_in.y (exact vertical metres from building ground level; < 0 = foundation skirt)
 //   - wall_h   = emissive_in.z (exact eave height of this building in metres)
 //   - style    = floor(-emissive_a + 0.05): 1=Welsh render, 2=Welsh stone, 3=Victorian brick, 4=Commercial, 5=Medieval half-timber
-//   - role     = fract(-emissive_a): 0.0=street frontage (doors/shopfronts), 0.25=open side/rear (windows only), 0.50=party wall (solid!)
+//   - role     = fract(-emissive_a): 0.0=street frontage (doors/shopfronts), 0.25=open side/rear (windows only), 0.50=party wall (solid)
 fn shade_architectural_facade(
-    rel: vec3f, n: vec3f, up: vec3f,
+    rel: vec3f, view: vec3f, n: vec3f, up: vec3f,
     base_albedo: vec3f, edge_len: f32, style_f: f32, uv_h: vec3f,
 ) -> PropDetail {
     var out = PropDetail(base_albedo, n, 0.86, 1.0, vec3f(0.0), 0.0);
@@ -153,58 +174,88 @@ fn shade_architectural_facade(
     let v_wall = uv_h.y;
     let wall_h = max(uv_h.z, 2.5);
 
-    // Wall horizontal tangent & vertical basis
+    // Wall horizontal tangent (+u_wall) and vertical tangent (+v_wall)
     let t_raw = cross(up, n);
     let t_dir = normalize(select(vec3f(1.0, 0.0, 0.0), t_raw, dot(t_raw, t_raw) > 1e-5));
     let b_dir = normalize(cross(n, t_dir));
 
-    // Base real photographed Poly Haven PBR wall relief (clean dressed stone masonry & subtle plaster — never craggy boulders!)
+    let w_mod = rel + F.eye_rest + vec3f(F.eye_at & vec3i(16383)) * F.unit;
+    let grime = p_noise3(w_mod * 0.16);
+    let macro_stoch = p_noise3(w_mod * 0.34 + vec3f(4.2, 1.7, 8.9));
+
+    // Base photographed Poly Haven PBR wall relief with rotated dual-scale anti-tiling
     let layer = select(select(select(5, 5, style == 2), 11, style == 3), 5, style >= 4);
     let tile_s = select(select(0.26, 0.30, style == 2), 0.38, style == 3);
     let uv_pbr = vec2f(u_wall, -v_wall) * tile_s;
     let mip = clamp(log2(max(1.0, dist * tile_s * 0.24)) - 0.6, 0.0, 7.0);
-    let tex_col = textureSampleLevel(pbr_albedo, pbr_sampler, uv_pbr, layer, mip).rgb;
-    let tex_n   = textureSampleLevel(pbr_normal, pbr_sampler, uv_pbr, layer, mip).xyz * 2.0 - 1.0;
-    let tex_arm = textureSampleLevel(pbr_arm, pbr_sampler, uv_pbr, layer, mip);
+    let pbr = sample_pbr_stochastic(uv_pbr, layer, mip, macro_stoch);
+    let tex_col = pbr.col;
+    let tex_n   = pbr.n;
+    let tex_arm = pbr.arm;
 
-    // Subtle macro weathering + vertical eaves shadow gradient (darkens slightly near roofline & base)
-    let w_mod = rel + F.eye_rest + vec3f(F.eye_at & vec3i(16383)) * F.unit;
-    let grime = p_noise3(w_mod * 0.16);
     let tex_lum = max(0.08, dot(tex_col, vec3f(0.299, 0.587, 0.114)));
-    let pbr_strength = select(select(0.22, 0.58, style == 2), 0.72, style == 3);
+    let pbr_strength = select(select(0.20, 0.58, style == 2), 0.72, style == 3);
     let wall_tex = mix(base_albedo, base_albedo * clamp(tex_col / tex_lum, vec3f(0.68), vec3f(1.34)), pbr_strength);
-    let eave_ao = mix(0.76, 1.0, smoothstep(0.0, 0.55, wall_h - v_wall));
-    let base_ao = mix(0.74, 1.0, smoothstep(-0.2, 0.65, v_wall));
+    let eave_ao = mix(0.72, 1.0, smoothstep(0.0, 0.58, wall_h - v_wall));
+    let base_ao = mix(0.70, 1.0, smoothstep(-0.15, 0.68, v_wall));
     let wall_fade = 1.0 / (1.0 + dist * 0.0028);
 
     var wall_col = wall_tex * mix(0.90, 1.08, grime);
-    let norm_amp = select(select(0.28, 0.44, style == 2), 0.68, style == 3) * wall_fade;
+    let norm_amp = select(select(0.24, 0.44, style == 2), 0.66, style == 3) * wall_fade;
     var wall_n = normalize(t_dir * tex_n.x * norm_amp + b_dir * tex_n.y * norm_amp + n);
     var wall_rough = clamp(mix(0.86, tex_arm.g, pbr_strength * 0.75), 0.52, 0.96);
-    var wall_ao = mix(1.0, pow(tex_arm.r, 1.2), pbr_strength * 0.85) * eave_ao * base_ao;
+    var wall_ao = mix(1.0, pow(clamp(tex_arm.r, 0.0, 1.0), 1.2), pbr_strength * 0.85) * eave_ao * base_ao;
     var wall_emissive = vec3f(0.0);
+    var wall_metal = 0.0;
 
-    // 1) Dressed Anglesey stone foundation plinth grounding hillside buildings cleanly
+    let win_fade = 1.0 - smoothstep(260.0, 560.0, dist);
+    let detail_fade = 1.0 - smoothstep(48.0, 135.0, dist);
+
+    // 1) Dressed Anglesey limestone corner quoins on external corners of stone, render, and brick buildings
+    if (!is_party_wall && style <= 3 && edge_len >= 3.2 && v_wall > 0.40 && v_wall < wall_h - 0.26 && win_fade > 0.04) {
+        let corner_d = min(u_wall, edge_len - u_wall);
+        let q_course = floor(v_wall / 0.29);
+        let q_long = (i32(q_course) & 1) == 0;
+        let q_w = select(0.20, 0.33, q_long);
+        if (corner_d < q_w) {
+            let fv = fract(v_wall / 0.29);
+            let joint = (1.0 - smoothstep(0.008, 0.032, min(fv, 1.0 - fv) * 0.29))
+                + (1.0 - smoothstep(0.006, 0.024, q_w - corner_d));
+            let jm = clamp(joint, 0.0, 1.0) * detail_fade;
+            let quoin_tone = select(vec3f(0.39, 0.37, 0.34), wall_col * 0.84, style == 2) * mix(0.94, 1.06, grime);
+            let q_blend = win_fade * 0.88;
+            wall_col = mix(wall_col, quoin_tone * mix(1.0, 0.72, jm), q_blend);
+            let side_sgn = select(-1.0, 1.0, u_wall > edge_len * 0.5);
+            let bevel_x = smoothstep(q_w - 0.035, q_w, corner_d) * side_sgn * 0.32;
+            let q_n = normalize(n - t_dir * bevel_x);
+            wall_n = normalize(mix(wall_n, q_n, q_blend * 0.75));
+            wall_rough = mix(wall_rough, 0.78, q_blend);
+            wall_ao *= mix(1.0, 0.82, jm);
+        }
+    }
+
+    // 2) Dressed Anglesey stone foundation plinth grounding hillside buildings cleanly
     if (v_wall < 0.42) {
         let plinth_col = mix(vec3f(0.14, 0.135, 0.125), wall_col * 0.55, 0.35);
         let edge_s = smoothstep(0.38, 0.42, v_wall);
+        let cap_bevel = smoothstep(0.35, 0.39, v_wall) * (1.0 - edge_s);
         wall_col = mix(plinth_col, wall_col, edge_s);
-        wall_rough = mix(0.92, wall_rough, edge_s);
+        wall_n = normalize(mix(wall_n, normalize(n + b_dir * 0.42), cap_bevel * detail_fade));
+        wall_rough = mix(0.90, wall_rough, edge_s);
         wall_ao *= mix(0.82, 1.0, edge_s);
     }
 
-    // 2) Rainwater gutter & painted eaves fascia trim right beneath slate roofline
+    // 3) Rainwater gutter and painted eaves fascia trim right beneath slate roofline
     if (v_wall > wall_h - 0.26) {
         let gutter_m = smoothstep(wall_h - 0.26, wall_h - 0.20, v_wall);
-        let gutter_col = select(vec3f(0.06, 0.07, 0.08), vec3f(0.10, 0.07, 0.045), style == 5);
-        wall_col = mix(wall_col, gutter_col, gutter_m * 0.88);
-        wall_ao *= mix(1.0, 0.70, gutter_m);
+        let gutter_col = select(vec3f(0.055, 0.065, 0.075), vec3f(0.10, 0.07, 0.045), style == 5);
+        wall_col = mix(wall_col, gutter_col, gutter_m * 0.90);
+        wall_n = normalize(mix(wall_n, normalize(n - b_dir * 0.35), gutter_m * 0.75));
+        wall_rough = mix(wall_rough, 0.44, gutter_m);
+        wall_ao *= mix(1.0, 0.66, gutter_m);
     }
 
-    // 3) Integer-subdivided Architectural Windows, Frames, Sills, Lintels, Doors & Timber Framing
-    //    (Never slices a window across any building corner or roof eave; NEVER opens windows/doors on shared party walls!)
-    let win_fade = 1.0 - smoothstep(260.0, 560.0, dist);
-    let detail_fade = 1.0 - smoothstep(45.0, 125.0, dist);
+    // 4) Integer-subdivided Architectural Windows, 3D SDF Reveals, Sills, Lintels, Doors, and Timber Framing
     let corner_pad = 0.36;
     if (!is_party_wall && win_fade > 0.02 && edge_len >= 2.25 && wall_h >= 2.05 && u_wall > corner_pad && u_wall < edge_len - corner_pad && v_wall > 0.05 && v_wall < wall_h - 0.24) {
         let bay_target = select(select(2.55, 3.10, style == 4), 2.15, style == 5);
@@ -212,139 +263,381 @@ fn shade_architectural_facade(
         let bay_w = (edge_len - 2.0 * corner_pad) / n_bays;
         let u_rel = u_wall - corner_pad;
         let bay_idx = floor(u_rel / bay_w);
-        let bu = u_rel - (bay_idx + 0.5) * bay_w; // metres from bay center
+        let bu = u_rel - (bay_idx + 0.5) * bay_w;
 
         let storey_target = select(select(2.75, 3.25, style == 4), 2.55, style == 5);
         let usable_h = wall_h - 0.38;
         let n_floors = max(1.0, floor(usable_h / storey_target + 0.25));
         let sh = usable_h / n_floors;
         let floor_idx = floor(v_wall / sh);
-        let bv = (v_wall - floor_idx * sh) / sh; // 0..1 within storey
+        let vy = v_wall - floor_idx * sh;
+        let bv = vy / sh;
 
-        // Deterministic per-window hash (stable across camera motion!)
         let cell_h = fract(sin(bay_idx * 127.1 + floor_idx * 311.7 + edge_len * 19.3 + wall_h * 43.7) * 43758.5453);
+        let cell_h2 = fract(sin(bay_idx * 269.5 + floor_idx * 183.3 + edge_len * 37.1) * 28461.713);
 
-        // 1315 AD Medieval half-timbered oak posts & wall-plates
+        // Ray slope into recessed openings in local wall metres (t_dir = +u, b_dir = +v, -n = inward)
+        let vn_in = max(dot(view, -n), 0.14);
+        let du_dz = clamp(dot(view, t_dir) / vn_in, -2.4, 2.4);
+        let dy_dz = clamp(dot(view, b_dir) / vn_in, -2.4, 2.4);
+        let sun_n = dot(F.sun, n);
+        let sun_u_slope = dot(F.sun, t_dir) / max(sun_n, 0.08);
+        let sun_y_slope = dot(F.sun, b_dir) / max(sun_n, 0.08);
+
+        // 1315 AD Medieval half-timbered oak posts and wall-plates
         if (style == 5) {
             let on_post = abs(abs(bu) - bay_w * 0.48) < 0.095 || bv < 0.085 || bv > 0.915;
             if (on_post) {
                 let oak_col = vec3f(0.085, 0.058, 0.036) * mix(0.85, 1.15, grime);
                 wall_col = mix(wall_col, oak_col, win_fade);
-                wall_rough = mix(wall_rough, 0.88, win_fade);
+                wall_n = normalize(mix(wall_n, n, win_fade * 0.65));
+                wall_rough = mix(wall_rough, 0.86, win_fade);
                 wall_ao *= 0.86;
             }
         }
 
-        // Ground-floor front doors & shopfronts ONLY appear on true street-facing facades (`is_street_wall`)!
         let is_door_bay = is_street_wall && (floor_idx < 0.5) && (style != 4) && (edge_len >= 4.4) && ((i32(bay_idx) + i32(floor(edge_len))) % 2 == 0);
         let is_shopfront = is_street_wall && (floor_idx < 0.5) && (style == 4);
 
         if (is_shopfront) {
-            // Crisp traditional Welsh/Victorian multi-pane high-street shopfront with timber stallriser, vertical mullions & transom lights!
+            // Victorian / Welsh high-street shopfront with smooth painted timber fascia, stallriser, mullions, and 3D recessed display glass
             let shop_hw = bay_w * 0.42;
             let in_fascia = abs(bu) < shop_hw + 0.08 && bv > 0.81 && bv < 0.96;
+            let in_cornice = abs(bu) < shop_hw + 0.11 && ((bv >= 0.96 && bv < 0.985) || (bv > 0.79 && bv <= 0.81));
             let in_stallriser = abs(bu) < shop_hw + 0.04 && bv > 0.04 && bv <= 0.22;
-            let in_shop_frame = abs(bu) < shop_hw && bv > 0.22 && bv <= 0.81;
-            let in_shop_glass = abs(bu) < shop_hw - 0.09 && bv > 0.25 && bv < 0.77;
-            // Subdivide wide display glass with crisp vertical timber mullions & upper transom bar
-            let on_shop_mullion = detail_fade > 0.05 && (abs(bu) < 0.045 || abs(abs(bu) - shop_hw * 0.50) < 0.032 || abs(bv - 0.65) < 0.022);
-            let timber_col = select(vec3f(0.06, 0.09, 0.13), vec3f(0.11, 0.065, 0.055), cell_h > 0.5);
-            if (in_fascia) {
-                wall_col = mix(wall_col, timber_col * 0.9, win_fade);
-                wall_rough = mix(wall_rough, 0.48, win_fade);
-                wall_ao = mix(wall_ao, 0.84, win_fade);
+            let in_shop_open = abs(bu) < shop_hw && bv > 0.22 && bv <= 0.79;
+            let timber_col = select(vec3f(0.055, 0.088, 0.128), vec3f(0.115, 0.062, 0.052), cell_h > 0.5);
+            if (in_cornice) {
+                wall_col = mix(wall_col, timber_col * 1.12, win_fade);
+                wall_n = normalize(mix(wall_n, normalize(n + b_dir * 0.38), win_fade));
+                wall_rough = mix(wall_rough, 0.38, win_fade);
+                wall_ao = mix(wall_ao, 0.76, win_fade);
+            } else if (in_fascia) {
+                let sign_band = abs(bu) < shop_hw * 0.76 && bv > 0.845 && bv < 0.925;
+                let f_col = select(timber_col * 0.92, mix(timber_col * 0.75, vec3f(0.62, 0.54, 0.36), 0.18), sign_band);
+                wall_col = mix(wall_col, f_col, win_fade);
+                wall_n = normalize(mix(wall_n, n, win_fade));
+                wall_rough = mix(wall_rough, 0.36, win_fade);
+                wall_ao = mix(wall_ao, 0.86, win_fade);
             } else if (in_stallriser) {
-                wall_col = mix(wall_col, timber_col * 0.72, win_fade);
-                wall_rough = mix(wall_rough, 0.58, win_fade);
+                let panel_d = max(abs(abs(bu) - shop_hw * 0.48) - shop_hw * 0.36, abs(bv - 0.13) - 0.052);
+                let in_p = panel_d < 0.0;
+                let bevel_u = smoothstep(0.0, 0.022, abs(panel_d));
+                wall_col = mix(wall_col, timber_col * select(0.76, 0.62, in_p), win_fade);
+                wall_n = normalize(mix(wall_n, normalize(n + b_dir * (1.0 - bevel_u) * 0.25), win_fade));
+                wall_rough = mix(wall_rough, 0.42, win_fade);
                 wall_ao = mix(wall_ao, 0.78, win_fade);
-            } else if (in_shop_glass && !on_shop_mullion) {
-                // Deep dark recessed interior with subtle vertical display shading (never flat bright grey mirror!)
-                let depth_grad = smoothstep(0.77, 0.30, bv);
-                let warm_shop = vec3f(0.26, 0.18, 0.09) * (0.28 + 0.72 * (1.0 - smoothstep(0.15, 0.65, dot(F.sun, up))));
-                wall_col = mix(wall_col, vec3f(0.010, 0.014, 0.022) * mix(0.6, 1.2, depth_grad), win_fade);
-                wall_rough = mix(wall_rough, 0.19, win_fade);
-                wall_n = normalize(mix(wall_n, n, win_fade));
-                wall_ao = mix(wall_ao, 0.42, win_fade);
-                wall_emissive = warm_shop * 0.30 * depth_grad * win_fade;
-            } else if (in_shop_frame) {
-                wall_col = mix(wall_col, vec3f(0.68, 0.66, 0.62), win_fade);
-                wall_rough = mix(wall_rough, 0.55, win_fade);
-                wall_ao = mix(wall_ao, 0.85, win_fade);
+            } else if (in_shop_open) {
+                let shop_d = 0.14 * detail_fade;
+                let bu_in = bu + du_dz * shop_d;
+                let vy_in = vy + dy_dz * shop_d;
+                let bv_in = vy_in / sh;
+                let hit_jamb = abs(bu_in) >= shop_hw || bv_in <= 0.22 || bv_in >= 0.79;
+                if (hit_jamb && detail_fade > 0.05) {
+                    let j_side = abs(bu_in) - shop_hw > max(0.22 - bv_in, bv_in - 0.79) * sh;
+                    let j_n = select(normalize(-sign(dy_dz) * b_dir + n * 0.18), normalize(-sign(du_dz) * t_dir + n * 0.18), j_side);
+                    wall_col = mix(wall_col, timber_col * 0.78, win_fade);
+                    wall_n = normalize(mix(wall_n, j_n, win_fade));
+                    wall_rough = mix(wall_rough, 0.48, win_fade);
+                    wall_ao = mix(wall_ao, 0.52, win_fade);
+                } else {
+                    let in_glass = abs(bu_in) < shop_hw - 0.075 && bv_in > 0.245 && bv_in < 0.765;
+                    let on_mullion = detail_fade > 0.05 && (abs(bu_in) < 0.038 || abs(abs(bu_in) - shop_hw * 0.50) < 0.028 || abs(bv_in - 0.65) < 0.020);
+                    if (!in_glass || on_mullion) {
+                        wall_col = mix(wall_col, vec3f(0.74, 0.72, 0.68), win_fade);
+                        wall_n = normalize(mix(wall_n, n, win_fade));
+                        wall_rough = mix(wall_rough, 0.40, win_fade);
+                        wall_ao = mix(wall_ao, 0.84, win_fade);
+                    } else {
+                        // 3D interior shop room depth + warm display lighting
+                        let room_d = 2.6;
+                        let rx = clamp(bu_in + du_dz * room_d, -shop_hw * 1.4, shop_hw * 1.4);
+                        let ry = clamp((bv_in - 0.50) * sh + dy_dz * room_d, -1.3, 1.3);
+                        let wall_hit = max(abs(rx) / max(shop_hw * 1.2, 0.5), abs(ry) / 1.2);
+                        let room_shade = mix(0.42, 0.95, clamp(wall_hit, 0.0, 1.0));
+                        let dusk = 1.0 - smoothstep(0.15, 0.62, dot(F.sun, up));
+                        let warm_shop = vec3f(0.32, 0.22, 0.11) * mix(0.32, 1.05, dusk) * room_shade;
+                        let int_col = vec3f(0.024, 0.026, 0.030) * room_shade;
+                        wall_col = mix(wall_col, int_col, win_fade);
+                        wall_n = normalize(mix(wall_n, n, win_fade));
+                        wall_rough = mix(wall_rough, 0.045, win_fade);
+                        wall_ao = mix(wall_ao, 0.62, win_fade);
+                        wall_emissive = warm_shop * 0.42 * win_fade;
+                    }
+                }
             }
-        } else if (is_door_bay && abs(bu) < 0.56 && v_wall < min(sh * 0.88, 2.25)) {
-            let door_h = min(sh * 0.82, 2.12);
-            let in_surround = abs(bu) < 0.55 && v_wall < door_h + 0.10;
-            let in_door = abs(bu) < 0.45 && v_wall > 0.08 && v_wall < door_h;
-            let in_fanlight = abs(bu) < 0.42 && v_wall > door_h - 0.28 && v_wall < door_h - 0.04;
-            if (in_fanlight) {
-                wall_col = mix(wall_col, vec3f(0.03, 0.045, 0.065), win_fade);
-                wall_rough = mix(wall_rough, 0.08, win_fade);
-                wall_n = normalize(mix(wall_n, n, win_fade));
-            } else if (in_door) {
-                // Heritage Welsh painted front doors (slate blue, forest green, burgundy, dark oak)
-                var d_col = vec3f(0.06, 0.10, 0.16);
-                if (cell_h < 0.25) { d_col = vec3f(0.055, 0.125, 0.075); }
-                else if (cell_h < 0.50) { d_col = vec3f(0.17, 0.055, 0.055); }
-                else if (cell_h < 0.75) { d_col = vec3f(0.09, 0.065, 0.045); }
-                // Subtle inset door panels
-                let panel = select(1.0, 0.82, abs(bu) < 0.30 && abs(bu) > 0.04 && ((v_wall > 0.25 && v_wall < 0.90) || (v_wall > 1.05 && v_wall < 1.65)));
-                wall_col = mix(wall_col, d_col * panel, win_fade);
-                wall_rough = mix(wall_rough, 0.46, win_fade);
-                wall_ao = mix(wall_ao, 0.78, win_fade);
-            } else if (in_surround) {
-                wall_col = mix(wall_col, vec3f(0.70, 0.68, 0.64), win_fade);
-                wall_rough = mix(wall_rough, 0.78, win_fade);
+        } else if (is_door_bay) {
+            // Complete ground-floor doorway bay: solid masonry around and above the lintel (never overlaps a sash window!)
+            let door_hw = 0.48;
+            let door_h = min(sh * 0.82, 2.14);
+            let sur_hw = door_hw + 0.11;
+            let lintel_top = door_h + 0.18;
+
+            if (abs(bu) < sur_hw + 0.03 && v_wall >= door_h && v_wall <= lintel_top) {
+                // Dressed projecting stone doorway lintel
+                let lintel_col = vec3f(0.44, 0.42, 0.39) * mix(0.94, 1.06, grime);
+                let bot_bevel = 1.0 - smoothstep(door_h, door_h + 0.035, v_wall);
+                let top_bevel = smoothstep(lintel_top - 0.035, lintel_top, v_wall);
+                wall_col = mix(wall_col, lintel_col, win_fade);
+                wall_n = normalize(mix(wall_n, normalize(n + b_dir * (top_bevel * 0.42 - bot_bevel * 0.48)), win_fade));
+                wall_rough = mix(wall_rough, 0.74, win_fade);
+                wall_ao *= mix(1.0, 0.82, bot_bevel * win_fade);
+            } else if (abs(bu) < sur_hw + 0.04 && v_wall <= 0.12) {
+                // Worn granite threshold step
+                wall_col = mix(wall_col, vec3f(0.28, 0.28, 0.27), win_fade);
+                wall_n = normalize(mix(wall_n, normalize(n + b_dir * 0.45), win_fade));
+                wall_rough = mix(wall_rough, 0.76, win_fade);
+                wall_ao = mix(wall_ao, 0.74, win_fade);
+            } else if (abs(bu) < sur_hw && v_wall > 0.12 && v_wall < door_h) {
+                if (abs(bu) >= door_hw) {
+                    // Dressed stone doorway architrave jambs
+                    let inner_edge = 1.0 - smoothstep(door_hw, door_hw + 0.03, abs(bu));
+                    let jamb_col = vec3f(0.52, 0.50, 0.47) * mix(0.94, 1.05, grime);
+                    wall_col = mix(wall_col, jamb_col, win_fade);
+                    wall_n = normalize(mix(wall_n, normalize(n - sign(bu) * t_dir * inner_edge * 0.45), win_fade));
+                    wall_rough = mix(wall_rough, 0.72, win_fade);
+                    wall_ao = mix(wall_ao, 0.86, win_fade);
+                } else {
+                    // 3D ray-recessed 14 cm doorway reveal + 4-panel painted Welsh timber door + glazed fanlight
+                    let door_d = 0.14 * detail_fade;
+                    let tu = select(1e5, (select(-door_hw, door_hw, du_dz > 0.0) - bu) / du_dz, abs(du_dz) > 1e-4);
+                    let ty = select(1e5, (select(0.12, door_h, dy_dz > 0.0) - v_wall) / dy_dz, abs(dy_dz) > 1e-4);
+                    let t_hit = min(min(max(tu, 0.0), max(ty, 0.0)), door_d);
+
+                    if (t_hit < door_d - 1e-4 && detail_fade > 0.05) {
+                        // Ray hit the 3D stone doorway reveal jamb or soffit
+                        let hit_side = tu < ty;
+                        let rev_n = select(normalize(-sign(dy_dz) * b_dir + n * 0.14), normalize(-sign(du_dz) * t_dir + n * 0.14), hit_side);
+                        let cav = mix(0.84, 0.46, t_hit / max(door_d, 1e-3));
+                        wall_col = mix(wall_col, vec3f(0.44, 0.42, 0.39), win_fade);
+                        wall_n = normalize(mix(wall_n, rev_n, win_fade));
+                        wall_rough = mix(wall_rough, 0.78, win_fade);
+                        wall_ao = mix(wall_ao, cav, win_fade);
+                    } else {
+                        let bu_d = bu + du_dz * door_d;
+                        let vw_d = v_wall + dy_dz * door_d;
+                        let sun_lit = select(0.45,
+                            smoothstep(door_hw + 0.02, door_hw - 0.03, abs(bu_d + sun_u_slope * door_d))
+                            * smoothstep(door_h + 0.02, door_h - 0.03, vw_d + sun_y_slope * door_d),
+                            sun_n > 0.02);
+
+                        let fan_bot = door_h - 0.27;
+                        let in_door_frame = abs(bu_d) > door_hw - 0.055 || vw_d > door_h - 0.045 || abs(vw_d - fan_bot) < 0.026;
+                        if (in_door_frame) {
+                            wall_col = mix(wall_col, vec3f(0.76, 0.75, 0.72), win_fade);
+                            wall_n = normalize(mix(wall_n, n, win_fade));
+                            wall_rough = mix(wall_rough, 0.42, win_fade);
+                            wall_ao = mix(wall_ao, mix(0.48, 0.86, sun_lit), win_fade);
+                        } else if (vw_d > fan_bot) {
+                            // Glazed fanlight above front door with central bar and warm hallway glow
+                            let on_bar = abs(bu_d) < 0.016 && detail_fade > 0.05;
+                            if (on_bar) {
+                                wall_col = mix(wall_col, vec3f(0.76, 0.75, 0.72), win_fade);
+                                wall_n = normalize(mix(wall_n, n, win_fade));
+                                wall_rough = mix(wall_rough, 0.42, win_fade);
+                            } else {
+                                let dusk = 1.0 - smoothstep(0.18, 0.62, dot(F.sun, up));
+                                wall_col = mix(wall_col, vec3f(0.024, 0.032, 0.044), win_fade);
+                                wall_n = normalize(mix(wall_n, n, win_fade));
+                                wall_rough = mix(wall_rough, 0.045, win_fade);
+                                wall_ao = mix(wall_ao, mix(0.46, 0.84, sun_lit), win_fade);
+                                if (cell_h2 < 0.42) {
+                                    wall_emissive = vec3f(0.28, 0.18, 0.08) * mix(0.12, 0.75, dusk) * win_fade;
+                                }
+                            }
+                        } else {
+                            // Heritage Welsh satin-enamel 4-panel timber door (smooth wood normal, zero bleeding stone bumps!)
+                            var d_col = vec3f(0.055, 0.098, 0.158); // Welsh slate blue
+                            if (cell_h < 0.25) { d_col = vec3f(0.048, 0.122, 0.072); }      // Snowdonia forest green
+                            else if (cell_h < 0.50) { d_col = vec3f(0.185, 0.048, 0.048); } // Heritage oxblood red
+                            else if (cell_h < 0.75) { d_col = vec3f(0.088, 0.062, 0.042); } // Dark stained oak
+
+                            // 2x2 recessed SDF moulding panels with crisp 3D bevel normals
+                            let pu = abs(bu_d) - 0.195;
+                            let pv_hi = vw_d - (fan_bot - 0.42);
+                            let pv_lo = vw_d - 0.52;
+                            let d_u = abs(pu) - 0.115;
+                            let d_v = min(abs(pv_hi) - 0.27, abs(pv_lo) - 0.25);
+                            let box_sdf = max(d_u, d_v);
+                            let in_mould = abs(box_sdf) < 0.022 && abs(bu_d) > 0.055;
+                            let in_panel = box_sdf < -0.022 && abs(bu_d) > 0.055;
+
+                            var door_n = n;
+                            if (in_mould && detail_fade > 0.05) {
+                                let s_m = sign(box_sdf);
+                                let bx = select(0.0, sign(bu_d) * sign(pu) * s_m, d_u >= d_v);
+                                let by = select(sign(select(pv_lo, pv_hi, abs(pv_hi) < abs(pv_lo))) * s_m, 0.0, d_u >= d_v);
+                                door_n = normalize(n + (t_dir * bx + b_dir * by) * 0.46 * detail_fade);
+                            }
+
+                            // Polished brass letterbox plate and doorknob
+                            let is_brass = detail_fade > 0.1 && (
+                                (abs(bu_d) < 0.082 && abs(vw_d - 0.94) < 0.022)
+                                || (length(vec2f(bu_d - 0.34, vw_d - 0.96)) < 0.026)
+                            );
+                            if (is_brass) {
+                                wall_col = mix(wall_col, vec3f(0.68, 0.52, 0.22), win_fade);
+                                wall_n = normalize(mix(wall_n, n, win_fade));
+                                wall_rough = mix(wall_rough, 0.24, win_fade);
+                                wall_metal = 0.86 * win_fade;
+                                wall_ao = mix(wall_ao, mix(0.55, 0.92, sun_lit), win_fade);
+                            } else {
+                                let shade_p = select(select(1.0, 0.88, in_panel), 0.78, in_mould);
+                                wall_col = mix(wall_col, d_col * shade_p, win_fade);
+                                wall_n = normalize(mix(wall_n, door_n, win_fade));
+                                wall_rough = mix(wall_rough, 0.36, win_fade);
+                                wall_ao = mix(wall_ao, mix(0.46, 0.88, sun_lit) * select(1.0, 0.90, in_mould), win_fade);
+                            }
+                        }
+                    }
+                }
             }
         } else {
-            // Classic Welsh Sash / Georgian / Modern / Medieval Window Opening
-            let win_hw = select(min(0.54, bay_w * 0.28), min(0.38, bay_w * 0.24), style == 5);
-            let bv_bot = select(0.26, 0.34, style == 5);
-            let bv_top = select(0.80, 0.76, style == 5);
-            let sill_h = 0.048;
-            let lintel_h = 0.058;
+            // Classic Welsh / Georgian / Medieval Recessed Window with 3D Raymarched Stone Reveal, Sills, Lintels, and 3D Interior Mapping
+            let win_hw = select(min(0.52, bay_w * 0.28), min(0.36, bay_w * 0.24), style == 5);
+            let y_bot = select(0.26, 0.34, style == 5) * sh;
+            let y_top = select(0.80, 0.76, style == 5) * sh;
+            let win_yc = 0.5 * (y_bot + y_top);
+            let win_hh = max(0.25, 0.5 * (y_top - y_bot));
+            let wy = vy - win_yc;
 
-            let in_sill = abs(bu) < win_hw + 0.08 && bv >= bv_bot - sill_h && bv < bv_bot;
-            let in_lintel = abs(bu) < win_hw + 0.07 && bv > bv_top && bv <= bv_top + lintel_h;
-            let in_frame = abs(bu) < win_hw && bv >= bv_bot && bv <= bv_top;
-            let fw_u = 0.075;
-            let fw_v = 0.042;
-            let in_glass = abs(bu) < win_hw - fw_u && bv > bv_bot + fw_v && bv < bv_top - fw_v;
+            let sill_h = 0.115;
+            let lintel_h = 0.155;
+            let in_sill = abs(bu) < win_hw + 0.085 && wy >= -win_hh - sill_h && wy < -win_hh;
+            let under_sill = abs(bu) < win_hw + 0.075 && wy >= -win_hh - sill_h - 0.085 && wy < -win_hh - sill_h;
+            let in_lintel = abs(bu) < win_hw + 0.075 && wy > win_hh && wy <= win_hh + lintel_h;
+            let in_opening = abs(bu) < win_hw && abs(wy) <= win_hh;
 
             if (in_sill) {
-                let sill_col = select(vec3f(0.46, 0.44, 0.41), vec3f(0.11, 0.08, 0.05), style == 5);
-                wall_col = mix(wall_col, sill_col, win_fade);
-                wall_n = normalize(mix(wall_n, normalize(n + up * 0.35), 0.7 * win_fade));
-                wall_ao *= mix(1.0, 0.86, win_fade);
+                let sill_col = select(vec3f(0.46, 0.44, 0.41), vec3f(0.11, 0.08, 0.05), style == 5) * mix(0.94, 1.06, grime);
+                let top_shelf = smoothstep(-win_hh - 0.042, -win_hh, wy);
+                let bot_lip = 1.0 - smoothstep(-win_hh - sill_h, -win_hh - sill_h + 0.028, wy);
+                let sill_n = normalize(n + b_dir * (top_shelf * 0.52 - bot_lip * 0.42));
+                wall_col = mix(wall_col, sill_col * mix(0.94, 1.08, top_shelf), win_fade);
+                wall_n = normalize(mix(wall_n, sill_n, win_fade));
+                wall_rough = mix(wall_rough, 0.72, win_fade);
+                wall_ao *= mix(1.0, 0.85, bot_lip * win_fade);
+            } else if (under_sill) {
+                // Projecting stone sill drip shadow and subtle rainwater streak beneath sill corners
+                let drip = 1.0 - smoothstep(-win_hh - sill_h - 0.085, -win_hh - sill_h, wy);
+                let sun_high = clamp(dot(F.sun, b_dir), 0.0, 1.0);
+                wall_ao *= mix(0.62, 1.0, clamp(drip + (1.0 - sun_high) * 0.45, 0.0, 1.0));
             } else if (in_lintel) {
-                let lintel_col = select(vec3f(0.40, 0.38, 0.35), vec3f(0.10, 0.07, 0.045), style == 5);
-                wall_col = mix(wall_col, lintel_col, win_fade);
-                wall_n = normalize(mix(wall_n, normalize(n - up * 0.22), 0.6 * win_fade));
-                wall_ao *= mix(1.0, 0.84, win_fade);
-            } else if (in_frame) {
-                // Classic white/cream sash frame & 2x2 Georgian glazing bars
-                let mid_v = 0.5 * (bv_bot + bv_top);
-                let on_mullion = detail_fade > 0.05 && (abs(bu) < 0.028 || abs(bv - mid_v) < 0.020);
-                let frame_col = select(vec3f(0.76, 0.75, 0.72), vec3f(0.12, 0.09, 0.06), style == 5);
-                if (!in_glass || on_mullion) {
-                    let fm = select(win_fade, win_fade * detail_fade, in_glass);
-                    wall_col = mix(wall_col, frame_col, fm);
-                    wall_rough = mix(wall_rough, 0.55, fm);
-                    wall_n = normalize(mix(wall_n, n, fm));
-                    wall_ao = mix(wall_ao, 0.86, fm);
+                let lintel_col = select(vec3f(0.41, 0.39, 0.36), vec3f(0.10, 0.07, 0.045), style == 5) * mix(0.94, 1.06, grime);
+                let bot_lip = 1.0 - smoothstep(win_hh, win_hh + 0.032, wy);
+                let top_lip = smoothstep(win_hh + lintel_h - 0.028, win_hh + lintel_h, wy);
+                // Subtle stone voussoir joints on Georgian / Victorian brick facades
+                let voussoir = select(0.0, (1.0 - smoothstep(0.005, 0.018, abs(fract((bu + win_hw) / 0.21) - 0.5) * 0.21)) * detail_fade, style == 3);
+                wall_col = mix(wall_col, lintel_col * mix(1.0, 0.80, voussoir), win_fade);
+                wall_n = normalize(mix(wall_n, normalize(n + b_dir * (top_lip * 0.32 - bot_lip * 0.46)), win_fade));
+                wall_rough = mix(wall_rough, 0.74, win_fade);
+                wall_ao *= mix(1.0, 0.82, bot_lip * win_fade);
+            } else if (in_opening) {
+                // Ray-box intersection into 18 cm recessed masonry reveal
+                let reveal_d = select(0.18, 0.13, style == 5) * mix(0.35, 1.0, detail_fade);
+                let tu = select(1e5, (select(-win_hw, win_hw, du_dz > 0.0) - bu) / du_dz, abs(du_dz) > 1e-4);
+                let ty = select(1e5, (select(-win_hh, win_hh, dy_dz > 0.0) - wy) / dy_dz, abs(dy_dz) > 1e-4);
+                let t_hit = min(min(max(tu, 0.0), max(ty, 0.0)), reveal_d);
+
+                if (t_hit < reveal_d - 1e-4 && detail_fade > 0.04) {
+                    // Camera ray hit the 3D stone window reveal jamb, top lintel soffit, or inner stone sill!
+                    let hit_side = tu < ty;
+                    let arris = 1.0 - smoothstep(0.0, 0.028, t_hit);
+                    let rev_raw = select(-sign(dy_dz) * b_dir, -sign(du_dz) * t_dir, hit_side);
+                    let rev_n = normalize(mix(rev_raw, n, arris * 0.42));
+                    let z_frac = t_hit / max(reveal_d, 1e-3);
+                    let hit_u = bu + du_dz * t_hit;
+                    let hit_y = wy + dy_dz * t_hit;
+                    let sun_open = select(0.38,
+                        smoothstep(win_hw + 0.015, win_hw - 0.025, abs(hit_u + sun_u_slope * t_hit))
+                        * smoothstep(win_hh + 0.015, win_hh - 0.025, abs(hit_y + sun_y_slope * t_hit)),
+                        sun_n > 0.02);
+                    let rev_col = select(mix(wall_col * 0.92, vec3f(0.45, 0.43, 0.40), 0.45), vec3f(0.10, 0.07, 0.045), style == 5);
+                    wall_col = mix(wall_col, rev_col, win_fade);
+                    wall_n = normalize(mix(wall_n, rev_n, win_fade));
+                    wall_rough = mix(wall_rough, 0.80, win_fade);
+                    wall_ao = mix(wall_ao, mix(0.44, 0.88, 1.0 - z_frac * 0.55) * mix(0.55, 1.0, sun_open), win_fade);
                 } else {
-                    // Recessed sky-reflecting glass with subtle interior depth, curtains & occasional warm dusk lamp!
-                    let reveal_ao = smoothstep(bv_top - 0.01, bv_top - 0.14, bv);
-                    let has_curtain = cell_h > 0.68 && abs(bu) > (win_hw - fw_u) * 0.52;
-                    let base_glass = select(vec3f(0.018, 0.028, 0.042), vec3f(0.24, 0.22, 0.19), has_curtain);
-                    let glass_tint = base_glass * mix(0.60, 1.05, reveal_ao);
-                    wall_col = mix(wall_col, glass_tint, win_fade);
-                    wall_rough = mix(wall_rough, select(0.065, 0.22, has_curtain), win_fade);
-                    wall_n = normalize(mix(wall_n, n, win_fade));
-                    wall_ao = mix(wall_ao, mix(0.55, 0.88, reveal_ao), win_fade);
-                    // Subtle warm room light in ~14% of windows (stronger near dusk/evening)
-                    if (cell_h < 0.14 && !has_curtain) {
-                        let dusk = 1.0 - smoothstep(0.18, 0.62, dot(F.sun, up));
-                        wall_emissive = vec3f(0.32, 0.21, 0.09) * mix(0.14, 0.85, dusk) * win_fade;
+                    // Camera ray reached the inset sash window frame and glass plane at depth reveal_d
+                    let bu_w = bu + du_dz * reveal_d;
+                    let wy_w = wy + dy_dz * reveal_d;
+                    let sun_reveal = select(0.42,
+                        smoothstep(win_hw + 0.02, win_hw - 0.035, abs(bu_w + sun_u_slope * reveal_d))
+                        * smoothstep(win_hh + 0.02, win_hh - 0.035, abs(wy_w + sun_y_slope * reveal_d)),
+                        sun_n > 0.02);
+
+                    let fw = 0.068;
+                    let in_glass_box = abs(bu_w) < win_hw - fw && abs(wy_w) < win_hh - fw;
+                    // Box-sash meeting rail at wy_w = 0 (upper sash steps forward 2.5 cm over lower sash)
+                    let on_meeting = abs(wy_w) < 0.024;
+                    let on_vbar = detail_fade > 0.05 && abs(bu_w) < 0.017;
+                    let sub_y = abs(abs(wy_w) - win_hh * 0.50);
+                    let on_hbar = detail_fade > 0.08 && style <= 3 && win_hh > 0.58 && sub_y < 0.014;
+                    let frame_col = select(vec3f(0.80, 0.79, 0.76), vec3f(0.12, 0.09, 0.06), style == 5);
+
+                    if (!in_glass_box || on_meeting || on_vbar || on_hbar) {
+                        let fm = select(win_fade, win_fade * detail_fade, in_glass_box && !on_meeting);
+                        let bevel_y = select(0.0, select(-0.35, 0.35, wy_w > 0.0), on_meeting);
+                        let frame_n = normalize(n + b_dir * bevel_y);
+                        wall_col = mix(wall_col, frame_col, fm);
+                        wall_n = normalize(mix(wall_n, frame_n, fm));
+                        wall_rough = mix(wall_rough, 0.38, fm);
+                        wall_ao = mix(wall_ao, mix(0.46, 0.90, sun_reveal), fm);
+                    } else {
+                        // Polished float glass + 3D Interior Mapping ray-box virtual room behind the pane
+                        let sash_shadow = select(mix(0.74, 1.0, smoothstep(-0.09, -0.024, -wy_w)), 1.0, wy_w > -0.024);
+
+                        // Virtual 2.6 x 2.5 x 2.8 m interior room in window-local metres
+                        let room_hw = 1.25;
+                        let room_hh = 1.25;
+                        let room_d = 2.65;
+                        let tx_r = select(1e5, (select(-room_hw, room_hw, du_dz > 0.0) - bu_w) / du_dz, abs(du_dz) > 1e-4);
+                        let ty_r = select(1e5, (select(-room_hh, room_hh, dy_dz > 0.0) - wy_w) / dy_dz, abs(dy_dz) > 1e-4);
+                        let tz_r = min(min(max(tx_r, 0.05), max(ty_r, 0.05)), room_d);
+                        let rx = bu_w + du_dz * tz_r;
+                        let ry = wy_w + dy_dz * tz_r;
+
+                        let hit_ceil = ty_r < tx_r && ty_r < room_d && dy_dz > 0.0;
+                        let hit_floor = ty_r < tx_r && ty_r < room_d && dy_dz < 0.0;
+                        let hit_wall = tx_r <= ty_r && tx_r < room_d;
+
+                        let depth_atten = exp(-tz_r * 0.58);
+                        var room_surf = mix(vec3f(0.11, 0.105, 0.095), vec3f(0.15, 0.135, 0.115), cell_h2); // back plaster wall
+                        if (hit_ceil) {
+                            room_surf = vec3f(0.19, 0.185, 0.175);
+                        } else if (hit_floor) {
+                            room_surf = vec3f(0.065, 0.046, 0.030);
+                        } else if (hit_wall) {
+                            // Side wall catches oblique daylight near the window!
+                            room_surf = mix(vec3f(0.14, 0.13, 0.115), vec3f(0.18, 0.15, 0.12), cell_h) * (1.15 + 0.45 * depth_atten);
+                        }
+                        var int_col = room_surf * (0.20 + 0.72 * depth_atten) * mix(0.65, 1.0, sun_reveal) * sash_shadow;
+
+                        // Translucent net/linen curtains near side jambs in ~34% of residential windows
+                        let glass_hw = max(win_hw - fw, 0.12);
+                        let curtain_edge = abs(bu_w) / glass_hw;
+                        let has_curtain = style != 4 && style != 5 && cell_h > 0.66 && curtain_edge > 0.48;
+                        if (has_curtain) {
+                            let pleat = 0.88 + 0.12 * sin(bu_w * 58.0 + cell_h * 6.28);
+                            let c_mix = smoothstep(0.48, 0.62, curtain_edge) * 0.82;
+                            int_col = mix(int_col, vec3f(0.24, 0.23, 0.205) * pleat * mix(0.55, 1.0, sun_reveal), c_mix);
+                        }
+
+                        wall_col = mix(wall_col, int_col, win_fade);
+                        // Slight micro-imperfection tilt per window pane so grazing sky reflections shimmer alive across terrace rows
+                        let pane_tilt = (vec2f(cell_h, cell_h2) - 0.5) * 0.018;
+                        let glass_n = normalize(n + t_dir * pane_tilt.x + b_dir * pane_tilt.y);
+                        wall_n = normalize(mix(wall_n, glass_n, win_fade));
+                        wall_rough = mix(wall_rough, select(0.045, 0.16, has_curtain), win_fade);
+                        // Keep exterior AO from reveal sun shadow only so pbr_lit preserves crisp exterior sky reflections!
+                        wall_ao = mix(wall_ao, mix(0.64, 0.96, sun_reveal), win_fade);
+
+                        // Warm interior ceiling/table lamp falloff in ~18% of rooms (brightens naturally toward dusk)
+                        if (cell_h < 0.18) {
+                            let dusk = 1.0 - smoothstep(0.16, 0.62, dot(F.sun, up));
+                            let bulb_glow = exp(-length(vec2f(rx * 0.7, ry - 0.35)) * 0.95);
+                            wall_emissive = vec3f(0.38, 0.24, 0.10) * mix(0.14, 0.95, dusk) * (0.45 + 0.75 * bulb_glow) * win_fade;
+                        }
                     }
                 }
             }
@@ -354,9 +647,9 @@ fn shade_architectural_facade(
     out.albedo = wall_col;
     out.normal = wall_n;
     out.rough = wall_rough;
-    out.ao = clamp(wall_ao, 0.30, 1.0);
+    out.ao = clamp(wall_ao, 0.28, 1.0);
     out.emissive = wall_emissive;
-    out.metallic = 0.0;
+    out.metallic = wall_metal;
     return out;
 }
 
@@ -469,22 +762,23 @@ fn shade_roadway_surface(
         return out;
     }
 
-    // Raised Granite Kerbstone (|v| in 1.0 .. 1.14) — crisp stone blocks with 0.90m mortar joints!
+    // Raised Granite Kerbstone (|v| in 1.0 .. 1.14) with 0.90 m mortar joints and bevelled top arris
     if (av > 1.0 && av <= 1.14) {
-        let kerb_joint = 1.0 - smoothstep(0.0, 0.042, abs(fract(u_m / 0.90) - 0.5) * 2.0 - 0.92) * 0.38 * detail_fade;
+        let jf = fract(u_m / 0.90);
+        let kerb_joint = 1.0 - (1.0 - smoothstep(0.0, 0.036, min(jf, 1.0 - jf) * 0.90)) * 0.42 * detail_fade;
         let k_noise = p_noise3(vec3f(u_m * 3.8, v_m * 6.0, 0.2));
         let kerb_base = select(vec3f(0.32, 0.315, 0.305), vec3f(0.36, 0.33, 0.28), code == 12);
-        // Subtle bevel shading along gutter drop (av near 1.0)
-        let gutter_bevel = mix(0.70, 1.06, smoothstep(1.0, 1.07, av));
-        out.albedo = kerb_base * mix(0.90, 1.10, k_noise) * kerb_joint * gutter_bevel;
-        out.rough = 0.80;
-        out.ao = mix(0.72, 1.0, smoothstep(1.0, 1.05, av));
+        let gutter_bevel = mix(0.68, 1.06, smoothstep(1.0, 1.06, av));
+        let damp_foot = 1.0 - smoothstep(1.0, 1.045, av);
+        out.albedo = kerb_base * mix(0.90, 1.10, k_noise) * kerb_joint * gutter_bevel * mix(1.0, 0.78, damp_foot);
+        out.rough = mix(0.78, 0.38, damp_foot * 0.75);
+        out.ao = mix(0.68, 1.0, smoothstep(1.0, 1.055, av));
         return out;
     }
 
     // Paved British Concrete / Welsh Slate Flagstone Sidewalk (|v| in 1.14 .. 2.02)
     if (av > 1.14) {
-        let sw_m = (av - 1.14) * 1.85; // sidewalk transverse metres from curb
+        let sw_m = (av - 1.14) * 1.85;
         let slab_row = floor(sw_m / 0.62);
         let u_stag = u_m + (slab_row - 2.0 * floor(slab_row * 0.5)) * 0.45;
         let fu = fract(u_stag / 0.90);
@@ -502,12 +796,15 @@ fn shade_roadway_surface(
 
         let sw_tone = select(vec3f(0.28, 0.285, 0.280), vec3f(0.25, 0.24, 0.225), code == 11);
         let sw_grain = p_noise3(vec3f(u_m * 7.5, sw_m * 7.5, 0.4));
-        var col = sw_tone * slab_var * mix(0.92, 1.08, sw_grain);
-        col = mix(col, col * 0.46, in_seam * 0.85);
+        let sw_damp = smoothstep(0.58, 0.80, p_noise3(vec3f(u_m * 0.16, sw_m * 0.25, 4.3)));
+        var col = sw_tone * slab_var * mix(0.92, 1.08, sw_grain) * mix(1.0, 0.82, sw_damp * 0.65);
+        col = mix(col, col * 0.44, in_seam * 0.88);
+        // Darken inner sidewalk edge slightly where walls or embankments meet pavement
+        let wall_edge_ao = mix(1.0, 0.80, smoothstep(1.86, 2.00, av));
         out.albedo = col;
-        out.normal = normalize(mix(n, normalize(t_dir * sw_n.x * 0.34 + b_dir * sw_n.y * 0.34 + n), detail_fade));
-        out.rough = mix(0.84, 0.95, in_seam);
-        out.ao = mix(0.96, 0.66, in_seam);
+        out.normal = normalize(mix(n, normalize(t_dir * sw_n.x * 0.36 + b_dir * sw_n.y * 0.36 + n), detail_fade));
+        out.rough = mix(mix(0.82, 0.44, sw_damp * 0.65), 0.95, in_seam);
+        out.ao = mix(0.96, 0.64, in_seam) * wall_edge_ao;
         return out;
     }
 
@@ -559,18 +856,23 @@ fn shade_roadway_surface(
     var rough = mix(0.82, 0.90, med_grain);
     var ao = 1.0;
 
-    // Dual lane tire-track polishing (two tracks per lane on 2-lane roads, single center wear on narrow lanes)
+    // Dual lane tire-track polishing and North Wales damp rain-sheen breakup
     let track_a = exp(-pow((av - 0.34) * 7.5, 2.0));
     let track_b = exp(-pow((av - 0.68) * 7.5, 2.0));
     let tire_w = clamp(track_a + track_b, 0.0, 1.0) * smoothstep(3.2, 4.8, road_width_m);
-    col *= mix(1.0, 0.84, tire_w);
-    rough = mix(rough, 0.58, tire_w * 0.85);
+    let damp_noise = p_noise3(vec3f(u_m * 0.085, v_m * 0.14, 3.1)) * 0.64 + p_noise3(vec3f(u_m * 0.29, v_m * 0.36, 6.7)) * 0.36;
+    let damp_patch = smoothstep(0.50, 0.76, damp_noise + tire_w * 0.10);
+    col *= mix(1.0, 0.84, tire_w) * mix(1.0, 0.70, damp_patch * 0.78);
+    rough = mix(rough, 0.48, tire_w * 0.85);
+    rough = mix(rough, 0.19, damp_patch * 0.82);
 
-    // Shadowed kerb drainage gutter channel + periodic recessed cast-iron storm drain grates every 18 m!
-    let gutter_w = smoothstep(0.90, 1.0, av);
-    col *= mix(1.0, 0.74, gutter_w);
-    rough = mix(rough, 0.56, gutter_w * 0.65);
-    ao *= mix(1.0, 0.72, gutter_w);
+    // Shadowed kerb drainage gutter channel + periodic recessed cast-iron storm drain grates every 18 m
+    let gutter_w = smoothstep(0.89, 1.0, av);
+    let gutter_film = gutter_w * smoothstep(0.36, 0.72, damp_noise);
+    col *= mix(1.0, 0.70, gutter_w);
+    rough = mix(rough, 0.36, gutter_w * 0.70);
+    rough = mix(rough, 0.11, gutter_film * 0.85);
+    ao *= mix(1.0, 0.70, gutter_w);
     let drain_u = abs(fract(u_m / 18.0) - 0.5) * 18.0;
     if (detail_fade > 0.05 && drain_u < 0.24 && av_m > hw - 0.42 && av_m < hw - 0.08) {
         let bar = step(0.45, fract(u_m * 16.0));
@@ -605,21 +907,25 @@ fn shade_roadway_surface(
         }
     }
 
+    var norm_amp : f32 = 0.28;
+    if (damp_patch > 0.45 || gutter_film > 0.35) {
+        norm_amp *= mix(1.0, 0.25, max(damp_patch, gutter_film));
+    }
     out.albedo = col;
-    out.normal = normalize(mix(n, normalize(t_dir * asph_n.x * 0.28 + b_dir * asph_n.y * 0.28 + n), detail_fade));
+    out.normal = normalize(mix(n, normalize(t_dir * asph_n.x * norm_amp + b_dir * asph_n.y * norm_amp + n), detail_fade));
     out.rough = rough;
     out.ao = ao;
     return out;
 }
 
 // World-locked triplanar real photographed CC0 PBR sampling (Poly Haven texture_2d_array: limestone, sandstone,
-// Roman masonry, Welsh slate roofs, terracotta tegulae, oak planks, red brick, cobbles & bark) + tangent-space normal maps!
-fn detail_prop_surface(rel: vec3f, n: vec3f, up: vec3f, base_albedo: vec3f, base_rough: f32, metallic: f32, emissive: vec3f) -> PropDetail {
+// Roman masonry, Welsh slate roofs, terracotta tegulae, oak planks, red brick, cobbles & bark) + tangent-space normal maps.
+fn detail_prop_surface(rel: vec3f, view: vec3f, n: vec3f, up: vec3f, base_albedo: vec3f, base_rough: f32, metallic: f32, emissive: vec3f) -> PropDetail {
     if (metallic <= -9.5) {
         return shade_roadway_surface(rel, n, up, base_albedo, base_rough, metallic, emissive);
     }
     if (metallic < -0.5) {
-        return shade_architectural_facade(rel, n, up, base_albedo, base_rough, metallic, emissive);
+        return shade_architectural_facade(rel, view, n, up, base_albedo, base_rough, metallic, emissive);
     }
     var out = PropDetail(base_albedo, n, base_rough, 1.0, vec3f(0.0), metallic);
     if (metallic > 0.30 || base_rough < 0.55 || dot(emissive, emissive) > 0.05) { return out; }
@@ -715,12 +1021,14 @@ fn detail_prop_surface(rel: vec3f, n: vec3f, up: vec3f, base_albedo: vec3f, base
 
     let uv = vec2f(face_u, -face_v) * tile_s;
     let mip = clamp(log2(max(1.0, dist * tile_s * 0.24)) - 0.75, 0.0, 8.0);
-    let tex_col = textureSampleLevel(pbr_albedo, pbr_sampler, uv, layer, mip).rgb;
-    let tex_n   = textureSampleLevel(pbr_normal, pbr_sampler, uv, layer, mip).xyz * 2.0 - 1.0;
-    let tex_arm = textureSampleLevel(pbr_arm, pbr_sampler, uv, layer, mip);
-
-    // Subtle macro weathering grime so long castle curtains & fort walls never repeat uniformly!
     let grime = p_noise3(vec3f(px, py, pz) * 0.22);
+    let stoch = p_noise3(vec3f(px, py, pz) * 0.36 + vec3f(5.3, 2.1, 9.4));
+    let pbr = sample_pbr_stochastic(uv, layer, mip, stoch);
+    let tex_col = pbr.col;
+    let tex_n   = pbr.n;
+    let tex_arm = pbr.arm;
+
+    // Subtle macro weathering grime so long castle curtains and fort walls never repeat uniformly
     let weather = mix(0.80, 1.14, grime);
     let tex_lum = max(0.08, dot(tex_col, vec3f(0.299, 0.587, 0.114)));
     let guided = mix(tex_col, base_albedo * clamp(tex_col / tex_lum, vec3f(0.50), vec3f(1.70)), tint_mix) * weather;
@@ -729,7 +1037,7 @@ fn detail_prop_surface(rel: vec3f, n: vec3f, up: vec3f, base_albedo: vec3f, base
     let n_pbr = normalize(t_dir * tex_n.x * 1.25 + b_dir * tex_n.y * 1.25 + n * max(tex_n.z, 0.25));
     out.normal = normalize(mix(n, n_pbr, 0.88 * fade));
     out.rough = clamp(mix(base_rough, tex_arm.g, 0.82 * fade), 0.30, 0.98);
-    out.ao = clamp(mix(1.0, pow(tex_arm.r, 1.35), 0.88 * fade), 0.32, 1.0);
+    out.ao = clamp(mix(1.0, pow(clamp(tex_arm.r, 0.0, 1.0), 1.35), 0.88 * fade), 0.32, 1.0);
     return out;
 }
 
@@ -808,15 +1116,18 @@ fn fs_main(in: PropOut, @builtin(front_facing) front: bool) -> @location(0) vec4
         let refl_up = max(dot(refl, up), 0.0);
         var env_refl = max(base + rise * refl_up + side * dot(refl, sunward), vec3f(0.0)) * mix(0.45, 1.0, sky.share);
 
-        // 8-tap Screen-Space Reflection raymarch into scene_copy (reflects Castle towers, sails, trees & clouds!)
+        // 14-step jittered exponential Screen-Space Reflection raymarch into scene_copy (zero horizontal banding!)
         let axis = axis_of(F);
-        let step_dists = array<f32, 8>(5.0, 12.0, 24.0, 46.0, 82.0, 135.0, 210.0, 340.0);
+        let ign = fract(52.9829189 * fract(0.06711056 * in.pos.x + 0.00583715 * in.pos.y));
         var ssr_hit = false;
         var ssr_col = env_refl;
         var ssr_w = 0.0;
-        let refl_flat = normalize(reflect(view, n) + (wn - n) * 0.65);
-        for (var k = 0; k < 8; k++) {
-            let q = in.rel + refl_flat * step_dists[k];
+        let refl_flat = normalize(reflect(view, n) + (wn - n) * 0.58);
+        var prev_uv = in.pos.xy / vec2f(F.width, F.height);
+        var prev_gap = -1.0;
+        for (var k = 0; k < 14; k++) {
+            let t_step = 2.0 * pow(1.44, f32(k) + ign);
+            let q = in.rel + refl_flat * t_step;
             let qz = dot(q, F.ahead);
             if (qz <= F.near) { continue; }
             let qx = dot(q, F.right);
@@ -825,16 +1136,27 @@ fn fs_main(in: PropOut, @builtin(front_facing) front: bool) -> @location(0) vec4
             let sy = axis.y - (qy / qz) * F.focal;
             let u = sx / F.width;
             let v_uv = sy / F.height;
-            if (u < 0.01 || u > 0.99 || v_uv < 0.01 || v_uv > 0.98 || sy >= in.pos.y - 2.0) { continue; }
-            let sc = textureSampleLevel(scene_copy, level_, vec2f(u, v_uv), 0.0);
+            if (u < 0.01 || u > 0.99 || v_uv < 0.01 || v_uv > 0.98 || sy >= in.pos.y - 1.5) { continue; }
+            let cur_uv = vec2f(u, v_uv);
+            let sc = textureSampleLevel(scene_copy, level_, cur_uv, 0.0);
             let q_near = min((1.0 / qz) * F.deep, 60000.0);
-            if (sc.a > 0.0 && sc.a >= q_near * 0.78) {
+            let gap = sc.a - q_near * 0.84;
+            if (sc.a > 0.0 && gap >= 0.0 && sc.a < q_near * 3.8) {
+                var hit_rgb = sc.rgb;
+                if (k > 0 && prev_gap < 0.0) {
+                    let t_sec = clamp(-prev_gap / max(gap - prev_gap, 1e-4), 0.0, 1.0);
+                    let ref_uv = mix(prev_uv, cur_uv, t_sec);
+                    let sc_ref = textureSampleLevel(scene_copy, level_, ref_uv, 0.0);
+                    if (sc_ref.a > 0.0) { hit_rgb = sc_ref.rgb; }
+                }
                 let edge_fade = smoothstep(0.01, 0.09, u) * smoothstep(0.99, 0.91, u) * smoothstep(0.01, 0.08, v_uv);
-                ssr_col = sc.rgb;
-                ssr_w = edge_fade * 0.74;
+                ssr_col = hit_rgb;
+                ssr_w = edge_fade * 0.78;
                 ssr_hit = true;
                 break;
             }
+            prev_uv = cur_uv;
+            prev_gap = gap;
         }
         if (!ssr_hit) {
             let sky_q = in.rel + refl_flat * 4000.0;
@@ -848,7 +1170,7 @@ fn fs_main(in: PropOut, @builtin(front_facing) front: bool) -> @location(0) vec4
                     let sc = textureSampleLevel(scene_copy, level_, vec2f(u, v_uv), 0.0);
                     if (sc.a <= 0.0001) {
                         ssr_col = sc.rgb;
-                        ssr_w = 0.75 * smoothstep(0.02, 0.12, u) * smoothstep(0.98, 0.88, u);
+                        ssr_w = 0.76 * smoothstep(0.02, 0.12, u) * smoothstep(0.98, 0.88, u);
                     }
                 }
             }
@@ -861,7 +1183,7 @@ fn fs_main(in: PropOut, @builtin(front_facing) front: bool) -> @location(0) vec4
         let nv = max(dot(wn, v), 0.01);
         let nh = max(dot(wn, h), 0.0);
         let nl = max(dot(wn, F.sun), 0.0);
-        let fresnel = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+        let fresnel = 0.02 + 0.98 * pow(clamp(1.0 - nv, 0.0, 1.0), 5.0);
         let rough_w = 0.055 + 0.04 * min(flow_speed, 2.0);
         let a2 = rough_w * rough_w * rough_w * rough_w;
         let denom = nh * nh * (a2 - 1.0) + 1.0;
@@ -896,7 +1218,7 @@ fn fs_main(in: PropOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     // === OPAQUE PBR PROPS, ARCHITECTURE, ROADS, FLORA, VEHICLES ===
     let up_prop = normalize(in.rel - F.middle);
     let is_procedural_uv = in.emissive.a < -0.5;
-    let det = detail_prop_surface(in.rel, n, up_prop, in.colour.rgb, in.colour.a, in.emissive.a, in.emissive.rgb);
+    let det = detail_prop_surface(in.rel, view, n, up_prop, in.colour.rgb, in.colour.a, in.emissive.a, in.emissive.rgb);
     let albedo = det.albedo;
     let rough = det.rough;
     let emissive = select(in.emissive.rgb, det.emissive, is_procedural_uv);
@@ -936,7 +1258,15 @@ fn fs_main(in: PropOut, @builtin(front_facing) front: bool) -> @location(0) vec4
         let around = ((sky.light + ground * (1.0 - sky.share)) / PI) * prop_ao;
 
         let m = reflect(view, n);
-        let mirrored = max(base + rise * max(dot(m, up), 0.0) + side * dot(m, sunward), vec3f(0.0)) * sky.share * prop_ao;
+        let m_up = dot(m, up);
+        let sky_dome = max(base + rise * max(m_up, 0.0) + side * dot(m, sunward), vec3f(0.0));
+        // Double-pane window glazing and damp street films reflect crisp sky and cloud structure even inside narrow streets
+        let glossy = 1.0 - smoothstep(0.06, 0.26, rough);
+        let cloud_wisp = 1.0 + glossy * 0.28 * smoothstep(0.45, 0.85, p_noise3(m * 4.2 + vec3f(1.3, 2.7, 0.8))) * smoothstep(0.02, 0.35, m_up);
+        let street_bounce = mix(vec3f(0.18, 0.17, 0.16), albedo + vec3f(0.10), 0.35) * (base + open * 0.05);
+        let refl_env = select(sky_dome, mix(street_bounce, sky_dome * cloud_wisp * 1.45, smoothstep(-0.08, 0.18, m_up)), glossy > 0.05);
+        let refl_vis = mix(sky.share * prop_ao, mix(0.45, 1.0, sky.share) * mix(0.55, 1.0, prop_ao), glossy);
+        let mirrored = refl_env * refl_vis;
         let surface = pbr_lit(albedo, n, rough, metallic, view, sun, around, mirrored) + emissive;
         hdr = apply_haze(in.rel, in.pos.xy, view, surface);
     }

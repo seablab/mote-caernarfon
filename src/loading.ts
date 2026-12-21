@@ -15,7 +15,7 @@ const SAID: Readonly<Record<Step, string>> = {
     card: 'Checking the graphics card', shaders: 'Compiling shaders', ground: 'Building the first ground',
 };
 /** Shader modules and programs a start on the ground asks for (`compiling`), counted once. It only paces the bar. */
-const PROGRAMS = 73;
+const PROGRAMS = 75;
 
 export class Loading {
     private readonly root = byId('loading');

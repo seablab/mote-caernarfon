@@ -7,7 +7,7 @@ import type { Vec3, View } from '../camera.ts';
 import type { Gpu } from './device.ts';
 import type { InstancedPropRenderer } from './instancedProps.ts';
 import type { PbrGpuResources } from './pbrAssets.ts';
-import { bind, shaderModule } from './programs.ts';
+import { bind, computeProgram, shaderModule } from './programs.ts';
 
 /** 14 floats (56 bytes) per vertex: rel(3), normal(3), albedo(3), roughness(1), emissive/flow(3), metallic/clarity(1). */
 export const PROP_VERTEX_FLOATS = 14;
@@ -95,8 +95,11 @@ export class PropRenderer {
     private opaquePipeline: GPURenderPipeline | null = null;
     private waterPipeline: GPURenderPipeline | null = null;
     private shadowPipeline: GPURenderPipeline | null = null;
+    private vbaoPipeline: GPUComputePipeline | null = null;
+    private readonly linearSampler: GPUSampler;
     private group: GPUBindGroup | null = null;
     private waterGroup: GPUBindGroup | null = null;
+    private vbaoGroup: GPUBindGroup | null = null;
     private shadowGroup: GPUBindGroup | null = null;
     private shadowGroupKey: GPUBuffer | null = null;
     private depthTex: GPUTexture | null = null;
@@ -123,13 +126,15 @@ export class PropRenderer {
 
     constructor(gpu: Gpu) {
         this.gpu = gpu;
+        this.linearSampler = gpu.device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
     }
 
     async load(): Promise<void> {
         if (this.opaquePipeline) return;
-        const [propMod, shadowMod] = await Promise.all([
+        const [propMod, shadowMod, vbao] = await Promise.all([
             shaderModule(this.gpu, 'props'),
             shaderModule(this.gpu, 'props-shadow'),
+            computeProgram(this.gpu, 'vbao'),
         ]);
         const vertexLayout: GPUVertexBufferLayout = {
             arrayStride: PROP_VERTEX_BYTES,
@@ -173,6 +178,7 @@ export class PropRenderer {
         this.opaquePipeline = opaque;
         this.waterPipeline = water;
         this.shadowPipeline = shadow;
+        this.vbaoPipeline = vbao;
     }
 
     setProps(list: PropInstance[]): void {
@@ -219,6 +225,7 @@ export class PropRenderer {
     invalidateBindings(): void {
         this.group = null;
         this.waterGroup = null;
+        this.vbaoGroup = null;
         this.shadowGroup = null;
         this.shadowGroupKey = null;
     }
@@ -233,7 +240,7 @@ export class PropRenderer {
             label: 'props-depth',
             size: [width, height],
             format: 'depth32float',
-            usage: GPUTextureUsage.RENDER_ATTACHMENT,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
         });
         this.reflectionCopy = this.gpu.device.createTexture({
             label: 'props-reflection-copy',
@@ -243,6 +250,7 @@ export class PropRenderer {
         });
         this.group = null;
         this.waterGroup = null;
+        this.vbaoGroup = null;
     }
 
     private ensureBuffers(totalVerts: number, totalIndices: number): void {
@@ -428,6 +436,7 @@ export class PropRenderer {
         airLooks: readonly GPUTextureView[],
         pbr: PbrGpuResources,
         instanced?: InstancedPropRenderer,
+        vbaoDesc?: GPUComputePassDescriptor,
     ): void {
         const hasOpaque = this.opaqueIndices > 0 || Boolean(instanced?.hasBatches());
         const hasWater = this.waterIndices > 0;
@@ -491,6 +500,25 @@ export class PropRenderer {
                 wPass.drawIndexed(this.waterIndices, 1, this.opaqueIndices, 0, 0);
             }
             wPass.end();
+        }
+
+        // Pass 3: Screen-space visibility bitmask ambient occlusion, multi-bounce bleed, and dual-lobe bloom
+        if (vbaoDesc && this.vbaoPipeline) {
+            encoder.copyTextureToTexture({ texture: smoothed }, { texture: this.reflectionCopy }, [this.depthW, this.depthH]);
+            this.vbaoGroup ??= bind(
+                this.gpu,
+                this.vbaoPipeline,
+                uniform,
+                this.reflectionCopy.createView(),
+                this.depthTex.createView(),
+                this.linearSampler,
+                smoothed.createView(),
+            );
+            const vPass = encoder.beginComputePass(vbaoDesc);
+            vPass.setPipeline(this.vbaoPipeline);
+            vPass.setBindGroup(0, this.vbaoGroup);
+            vPass.dispatchWorkgroups(Math.ceil(this.depthW / 8), Math.ceil(this.depthH / 8));
+            vPass.end();
         }
     }
 }

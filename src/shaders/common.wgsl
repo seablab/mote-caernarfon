@@ -59,6 +59,8 @@ struct Frame {
     lidar_size_m : f32,         // side length of 1m LiDAR square (2048 m), 0 if disabled
     era_ortho : f32,
     earth_trig : vec4f,         // (sinLat0, cosLat0, sinLon0, cosLon0) anchoring Whole-Planet Earth to dem_up
+    ao : f32,                   // screen-space visibility bitmask occlusion strength, times what is usual
+    bloom : f32,                // dual-lobe highlight glow strength, times what is usual
 }
 
 // Where the view's axis meets the picture, in pixels from its corner: the middle, moved by this frame's shift
