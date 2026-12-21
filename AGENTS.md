@@ -36,6 +36,10 @@ first. Read both before changing anything, and add to the log when a step ends.
 - `src/gpu/governor.ts` paces the making of ground and nothing else: what a frame has left within a beat of the screen, and at
   least `seenMs` (6 ms, `mote.making`) while ground on screen is too coarse. It never changes how fine the ground is: it once did,
   and the owner saw ground sharpen, blur while walking and sharpen again; at 4K it stayed three times too coarse after a walk.
+- **A brick's field is 16-bit floats, two to a 32-bit word, on every card** (`array<u32>`; `half_at`, `three_at` and `four_at`
+  in `field.wgsl` read them). Only `refine` writes them, in pairs, each rounded first by `nearest_half`: packed without it the
+  ground came out different from the one f16 made. Never declare `array<f16>` or ask for `shader-f16`: cards without it (a GTX
+  1080 Ti) run mote, and 4 bytes a weight halved the store, since the fields must fit in one 2 GB buffer.
 - The store is `ROOM_SHARE` (2) times `ROOM`, 3.8 GB, a setting (`?room=`, `mote.room`); `largestRoom` caps it where a buffer
   stops (2 GB: about 2.6). When it is nearly full (under 3 % free), ground out of view gives way first (`keep` up to
   `KEEP_MOST`, 2, choose.wgsl) and ground in view only below `KEEP_SEEN`; `control.strain`, which makes all of it coarser,
@@ -125,7 +129,8 @@ first. Read both before changing anything, and add to the log when a step ends.
   pictures before believing either. A dispatch of more than 65,535 groups is left out without a word: the exact picture makes
   its bricks in two parts (`PART`) since full detail put 85,000 on screen at 1440 lines, and its stones came out as cubes.
   The checks share one camera, and `stand()` turns from wherever the eye looks: a check sets `camera.heading` first, or it
-  measures another view in the full run than alone (two light checks failed only in the full run).
+  measures another view in the full run than alone (two light checks failed only in the full run). The sun's charts too keep the way they
+  lie from one check to the next: a check that hangs on single texels lays them itself, several ways (`asChartsTurn` in `light.ts`).
 - Clamp a cosine before taking a power of it. Rounding makes it a hair more than 1, and the card turns the rest into a white dot.
 - Every constant that shapes the look has a lever on `window.mote`, in `src/main.ts`, and a line in the README.
 - With the panel hidden only the whole frame is timed, for the governor, and no meters run. Only the rays that look for the ground are read back.
@@ -149,11 +154,37 @@ first. Read both before changing anything, and add to the log when a step ends.
   it is shut if either says so. The first misses what is lower than the lift; the second misses what stands close. With the lifted test
   alone, at dusk the thin end of a hill's shadow showed bright streaks at mid range that went dark on the way in. The check's own rays
   to the sun (`march_there`) are lifted the same two ways, or they share the mistake and cannot see it.
+- A shadow is looked up smoothly (`cubic_shut` in `sun.wgsl`): two texels alone leave a kink at each texel's edge, and far shadows
+  show the squares. Near the hole in a sun chart the next smaller one holds every brick at twice the detail, while bricks that split
+  across the edge of the hole tear the surface the larger one has, and open ground shades itself. So there only what stands beyond
+  `HELD_BY_NEXT` shuts the light out, and what stands close fades in from `LEFT_TO_NEXT`. Keep one call to `free_in` and one to
+  `shut_at`, so that the shading program stays small.
+- On a chart a splat on a steep side is narrower than a texel and slips between texel centres: a pinhole, and a speck of sun inside a
+  shadow. On the sun's charts of less than a kilometre it reaches a texel inward (`chart-splat.wgsl`), and craggy bricks are thinned
+  less (`chart-cut.wgsl`). Charts of whole mountains do neither: it would cost time and widen their ridges.
 - Light thrown back by the ground (`glow_around` in `dome.wgsl`) is never more than the sun on the ground close by. The ground that hides
   the sky from a place lies close to it, and is in the same shadow. "Close by" is read at the place's own level, never one raised for a
   roof; ground seen from above that stands over the place is passed over (its sunny top faces away); where none is left, a sun test just
   out from the place stands in. Read from coarser charts, shaded walls under a ledge took the light of the sunny top and showed brown
-  patches with straight edges.
+  patches with straight edges. The far part too is read from the chart the place was in before it looked up for a roof: in the raised
+  one the rock is a bump that casts no shade, and the ground under a boulder's bulge shone with the sunny snow beyond. What rises
+  towards the sun shows its shaded back to the place it shades, so it throws back sky light and no sun (`gather_dome`), in the colour of
+  the sky that place sees (`local_sky` in `shade.wgsl`). Without that, snow grew lighter towards the boulder that shaded it.
+- A chart from above takes a roof from the next larger one only where it cannot have seen it itself (`SEEN` in `chart-top.wgsl`): over
+  a texel where it has no ground, or outside the ball within which it surely drew every brick. The larger chart keeps a boulder's top
+  across every texel the boulder touches. Taken as a roof over the snow beside the rock, each smaller chart took the larger one's squares
+  on, the sky light took the snow for buried, and a boulder's shade had a band that ended in steps. For the same reason the lift in
+  `skyline` is never below zero: where the larger chart holds a flying mote over lower ground, it turned every distant hill into a wall.
+  Near the edge of that ball what a chart knows fades out (`known` in `look_in`), so that one that lags in fast flight hands over to the
+  next, and does not show an empty skyline.
+- The light under a rock follows the height of the roof, never the distance to the eye: the chart that traces the rock's edge and the one
+  for the valley beyond are both chosen from `around.over` and blended over two levels (`sky_on` in `dome.wgsl`). Chosen by distance, the
+  light under a boulder jumped as the eye came closer. Only ground that faces up is asked for a roof: a steep wall has cut off that sky
+  already, and took its own small bumps for one. From just outside its edge a high rock is a wall, from just inside a roof with sky
+  below it: the far side opens up over `RIM_FADE` of the height, or a hard line crosses the snow.
+- What decides about light is measured in metres, not in texels of the chart that happens to be read (`rise_m` in `look_in`): in texels
+  a dark lip climbed up every boulder in steps as the eye drew back. Steep faces read no chart finer than level 6.5, some 35 cm out
+  from the wall, or their own crags stand over them as black gashes.
 - Whatever picks a chart for a place by its distance must be smooth in that distance: blend two levels, and measure in texels of the level
   in between (`FIRST_HALF * exp2(want + 1) / TOP_SIZE`), never of the whole level below. A jump of a whole level is a line that sweeps
   through the shade as the eye comes closer.
@@ -161,8 +192,8 @@ first. Read both before changing anything, and add to the log when a step ends.
   of their kind (`SUN_KEPT`, `TOP_KEPT`; with none free, the new one shows at once), their records at `ALL_CHARTS + i`, whose `room` is
   the spare layer, and each chart says how far it has come in (`shown`). The one going out must be read
   exactly as it was read while it was the new one, same taps and all: read more cheaply, every edge jumped the moment it gave way. A chart
-  that is coming in is not drawn again unless the sun has turned by `SNAP`, and a sun turned that far shows the new one at once, so shadows
-  keep up with a dragged sun. By age alone a chart is drawn anew only once in `AGED` rounds: each new one is read twice while it comes in.
+  that is coming in is not drawn again unless the sun has turned by 0.003 rad. A sun turned further than `SNAP` shows the new one at once,
+  so shadows keep up with a dragged sun; one that turns gently brings it in over 3 frames. By age alone a chart is drawn anew only once in `AGED` rounds: each new one is read twice while it comes in.
 - New ground is a reason to draw charts anew, like a moving eye: while the ground has made something in the last `ARRIVING` frames, the
   charts are not "still" (with the eye in one place they were drawn anew once in 200 frames, and a stone that came as the eye turned threw
   its shadow seconds later, all at once). One drawn by age alone comes in over `SLOW` frames, while more than `SPARE` layers are free;

@@ -37,7 +37,8 @@ A live, geographically surveyed **1:1 scale** digital archaeology & GIS temporal
 
 ## Requirements
 
-- **Google Chrome 157+ or Microsoft Edge 157+** on desktop with a WebGPU GPU supporting 64-bit atomics (`atomic-vec2u-min-max`, e.g., Apple Silicon or desktop NVIDIA/AMD GPU). Safari, Firefox, and mobile browsers do not yet support 64-bit WebGPU atomics.
+- **Browser:** Desktop **Google Chrome 157+ or Microsoft Edge 157+** with a compatible WebGPU GPU (`atomic-vec2u-min-max`, `subgroups`, `texture-formats-tier1`, `float32-filterable`, and `maxComputeWorkgroupStorageSize >= 25 KB`; Safari, Firefox, and phones cannot run it yet).
+- **No `shader-f16` required:** Includes upstream `3merillon/mote` merged hull blocks (`#5`), single-workgroup separable refine (`#5`), smoother terrain shadows & rock lighting, and 2-halves-per-word field storage (`#1`, no `shader-f16` feature needed).
 - **Node.js 24+** (matching upstream `mote`).
 
 ---
@@ -78,7 +79,7 @@ Inside the browser HUD:
 
 ## Data Sources & Attribution
 
-- **Core WebGPU Gaussian Splat Engine:** [`3merillon/mote`](https://github.com/3merillon/mote) — MIT License (`Copyright (c) 2026 3merillon`).
+- **Core WebGPU Gaussian Splat Engine:** [`3merillon/mote`](https://github.com/3merillon/mote) — MIT License (`Copyright (c) 2026 3merillon`; includes merged hull blocks & separable refine by `@HYowshi` in `#5` and optional `shader-f16` by `@gerrywastaken` in `#1`).
 - **1.0 m Airborne LiDAR DTM & DSM:** Natural Resources Wales / Welsh Government DataMapWales (Open Government Licence v3.0).
 - **Regional & Global Elevation:** AWS Open Data Mapzen Terrarium tiles.
 - **Satellite Imagery & MVT Building Footprints:** Esri World Imagery & Esri World Basemap v2 VectorTileServer.

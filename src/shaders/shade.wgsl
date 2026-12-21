@@ -174,9 +174,14 @@ fn in_the_open(rel: vec3f, colour: vec3f, n: vec3f, rough: f32, view: vec3f, cel
     let sunward = normalize(F.sun - up * sun_mu + up * 1e-5);
     let sky = sky_on(rel, n, sunward, base, rise, side);
     // What the ground around throws back, from where the sun falls on it and from under the sky. Its colour is not
-    // known here: half as this place, half as ground is on the whole.
-    let ground = mix(colour, vec3f(0.27, 0.24, 0.20), 0.5) * (open * sky.bounce + (base + rise * 0.6) * PI * 0.7) * F.bounce;
-    let around = ((sky.light + ground * (1.0 - sky.share)) / PI) * ao;
+    // known here: half as this place, half as ground is on the whole. Obstacles whose shaded backs face this place
+    // have already been left out of `sky.bounce`, and shaded obstacles reflect the local sky dome rather than the
+    // sunset horizon hidden behind the hill, so they never glow warmer than the sky they block. Of that light little comes
+    // back (0.45 of it, and from ground no paler than 0.45), so that shade deepens towards the rock that casts it.
+    let tint = mix(colour, vec3f(0.27, 0.24, 0.20), 0.5) * F.bounce;
+    let local_sky = mix(max(base + rise * 0.6, NIGHT), sky.light / max(sky.share * PI, 1e-3), smoothstep(0.02, 0.18, sky.share));
+    let ground = tint * open * sky.bounce + min(tint, vec3f(0.45)) * local_sky * (PI * 0.45 * sky.ambient);
+    let around = ((sky.light + ground) / PI) * ao;
 
     let m = reflect(view, n);
     let mirrored = max(base + rise * max(dot(m, up), 0.0) + side * dot(m, sunward), vec3f(0.0)) * sky.share * ao;
@@ -457,8 +462,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     if ((F.flags & PLAIN_LIGHT) != 0u) {
         light = lit(colour, n, rough, view, normalize(rel - F.middle)) * terrain_ao + ocean_spec_add;
     } else {
-        // The light is that of the splat's own place, where the filter takes it to be. Splats many pixels wide are the
-        // exception: there every pixel asks for itself, or shadows would come in discs.
+        // The light is that of the splat's own place, where the filter takes it to be. Coarse ground close by has
+        // splats tens of pixels wide: those ask per pixel, or a shadow's edge steps in whole splats until the fine comes.
         let wide = pages[index].spacing * F.focal * bitcast<f32>(hit.y) > 2.5;
         light = in_the_open(select(rel, ray_of(at) / bitcast<f32>(hit.y), wide), colour, n, rough, view, pages[index].spacing * (2.0 - slide), terrain_ao) + ocean_spec_add;
     }

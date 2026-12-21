@@ -15,6 +15,7 @@ const CELLS     = 16;
 const SIDE      = 19u;
 const WEIGHTS   = 6859u;        // 19 cubed
 const STRIDE    = 6860u;        // an even number of halves
+const WORDS     = 3430u;        // STRIDE / 2: the words a brick's weights take
 const ROOT_CELL = 262144.0;     // metres
 const ROOT_LOW  = vec3i(-2, -2, -2);
 const ROOTS     = vec3i(4, 4, 4);
@@ -24,6 +25,27 @@ const STEP      = 0.00390625;   // metres
 const ROOT_BITS = 30u;          // a brick of level 0 is 2^30 steps wide, one of level 29 is two
 
 const NONE = 0xffffffffu;
+
+// The weights are kept as 16-bit floats, two to a 32-bit word: `refine` writes them in pairs. They are unpacked here,
+// so no card needs 16-bit floats in its shaders and every card keeps the same world in the same room. `o` counts
+// weights; the words given are those from o / 2 on.
+// The half nearest to v, ties to even, as a cast to f16 rounds. Packing it is then exact however the card's own
+// packing rounds. Without it, on an RTX 3080 under D3D12 the ground came out different from the one made with f16,
+// a little more at each level.
+fn nearest_half(v: f32) -> f32 {
+    let e = max(i32((bitcast<u32>(v) >> 23u) & 0xffu) - 127, -14);     // halves below 2^-14 are spaced as there
+    let step = bitcast<f32>(u32(e - 10 + 127) << 23u);                // 10 bits after the point
+    return round(v / step) * step;
+}
+fn half_at(a: u32, o: u32) -> f32 { return unpack2x16float(a)[o & 1u]; }
+fn three_at(a: u32, b: u32, o: u32) -> vec3f {
+    let x = unpack2x16float(a); let y = unpack2x16float(b);
+    return select(vec3f(x, y.x), vec3f(x.y, y), (o & 1u) == 1u);
+}
+fn four_at(a: u32, b: u32, c: u32, o: u32) -> vec4f {
+    let x = unpack2x16float(a); let y = unpack2x16float(b); let z = unpack2x16float(c);
+    return select(vec4f(x, y), vec4f(x.y, y, z.x), (o & 1u) == 1u);
+}
 
 fn cell_size(level: u32) -> f32 { return ROOT_CELL / f32(1u << level); }
 fn corner_of(at: vec3i, level: u32) -> vec3i { return at << vec3u(ROOT_BITS - level); }

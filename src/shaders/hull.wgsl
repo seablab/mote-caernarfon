@@ -11,9 +11,10 @@
 fn corner(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> @builtin(position) vec4f {
     let entry = blocks[i];
     let page = pages[entry & 0xffffffu];
-    let b = entry >> 24u;
-    let edge = page.size * 0.25;
-    let low = from_eye(F, page.origin) + edge * vec3f(vec3u(b & 3u, (b >> 2u) & 3u, b >> 4u));
+    let b = (entry >> 24u) & 63u;
+    let unit = page.size * 0.25;
+    let edge = unit * f32(1u << (entry >> 30u));
+    let low = from_eye(F, page.origin) + unit * vec3f(vec3u(b & 3u, (b >> 2u) & 3u, b >> 4u));
     let axis = v / 6u;
     let q = array<vec2f, 6>(vec2f(0.0, 0.0), vec2f(1.0, 0.0), vec2f(0.0, 1.0), vec2f(0.0, 1.0), vec2f(1.0, 0.0), vec2f(1.0, 1.0))[v % 6u];
     var p = vec3f(0.0);

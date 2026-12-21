@@ -31,7 +31,7 @@
     "description": "A WebGPU engine that draws whole worlds as Gaussian splats made straight from a density field, with no training, from orbit down to a pebble.",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Windows, macOS, Linux, ChromeOS",
-    "browserRequirements": "Chrome or Edge 157 or newer with WebGPU (64-bit atomics, subgroups, 16-bit floats) on a desktop computer with a strong graphics card",
+    "browserRequirements": "Desktop Chrome or Edge 157 or newer with WebGPU (atomic-vec2u-min-max, subgroups, texture-formats-tier1, float32-filterable and 25 KiB of workgroup storage)",
     "image": "https://mote.gs/og.jpg",
     "screenshot": "https://mote.gs/og.jpg",
     "isAccessibleForFree": true,
@@ -231,7 +231,7 @@ html:not(.js) #loading, html:not(.js) #panel, html:not(.js) #view { display: non
             <li data-step="ground">Building the first ground<output></output></li>
         </ol>
         <p id="said" class="visually-hidden" role="status">Checking the graphics card</p>
-        <p class="note">Needs Chrome or Edge 157 or newer on a desktop computer with a strong graphics card (made on an RTX 3080). Firefox, Safari and phones cannot run it yet.</p>
+        <p class="note">Needs Chrome or Edge 157 or newer on a desktop computer with a compatible WebGPU graphics card. Firefox, Safari and phones cannot run it yet.</p>
     </section>
 
     <aside id="panel" aria-label="Readouts and controls" hidden>
@@ -266,7 +266,7 @@ html:not(.js) #loading, html:not(.js) #panel, html:not(.js) #view { display: non
             <p class="lede">A WebGPU engine that draws whole worlds as Gaussian splats made straight from a density field, with no training, from orbit down to a pebble. Open source, in TypeScript and hand-written WGSL.</p>
             <noscript><p class="why">mote.gs runs in the browser and needs JavaScript. Turn it on to see the world.</p></noscript>
             <p id="why" class="why" hidden></p>
-            <p class="note">Needs Chrome or Edge 157 or newer on a desktop computer with a strong graphics card (made on an RTX 3080). Firefox, Safari and phones cannot run it yet.</p>
+            <p class="note">Needs Chrome or Edge 157 or newer on a desktop computer with a compatible WebGPU graphics card. Firefox, Safari and phones cannot run it yet.</p>
             <p class="links">
                 <a href="https://x.com/3merillon/status/2134029486584901721">Watch it on X</a>
                 <a href="https://github.com/3merillon/mote">Source on GitHub</a>

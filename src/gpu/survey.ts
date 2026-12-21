@@ -62,7 +62,7 @@ export class TerrainSurvey {
 
     async load(): Promise<void> {
         if (this.pipeline) return;
-        this.pipeline = await computeProgram(this.gpu, 'survey', { enable: ['f16'] });
+        this.pipeline = await computeProgram(this.gpu, 'survey');
     }
 
     attach(scene: Scene, uniform: GPUBuffer): void {

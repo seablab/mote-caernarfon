@@ -4,7 +4,7 @@
 
 @group(0) @binding(3) var picture : texture_storage_2d<rgba16float, write>;
 @group(0) @binding(4) var<storage, read> slots : array<u32>;
-@group(0) @binding(5) var<storage, read> fresh : array<f16>;        // fields of the bricks on screen
+@group(0) @binding(5) var<storage, read> fresh : array<u32>;        // fields of the bricks on screen, halves two to a word
 @group(0) @binding(6) var<storage, read> lists : array<List>;
 @group(0) @binding(7) var<uniform> top : vec4u;     // first row of this strip of the picture
 
@@ -30,7 +30,8 @@ fn own_field(slot: u32, q: vec3f) -> vec4f {
     for (var k = 0u; k < 4u; k++) {
         for (var j = 0u; j < 4u; j++) {
             let o = slot * STRIDE + c.x + SIDE * (c.y + j + SIDE * (c.z + k));
-            let row = vec4f(f32(fresh[o]), f32(fresh[o + 1u]), f32(fresh[o + 2u]), f32(fresh[o + 3u]));
+            let word = o >> 1u;
+            let row = four_at(fresh[word], fresh[word + 1u], fresh[word + 2u], o);
             let s = dot(row, x);
             r += vec4f(dot(row, dx) * y[j] * z[k], s * dy[j] * z[k], s * y[j] * dz[k], s * y[j] * z[k]);
         }

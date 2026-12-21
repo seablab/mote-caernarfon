@@ -20,8 +20,12 @@ fn holds(c: Chart, rel: vec3f, reach: f32, share: f32) -> bool {
 fn put(index: u32, page: Page, slide: f32, which: u32, chart: Chart) {
     // What faces away from the one who looks lies behind something that does not.
     if (slide >= 1.0 && dot(chart.towards, page.axis) < -page.spread) { return; }
+    // Thinned to a texel. Craggy ground on the sun's charts of less than a kilometre keeps more, or its steep splats leave
+    // pinholes that let the sun through.
+    let near_sun = which < SUN_CHARTS && chart.half_ < 768.0;
     let texels = page.spacing / chart.texel;
-    let count = clamp(u32(ceil(min(texels * texels, 1.0) * f32(page.count))), 1u, page.count);
+    let dense = select(1.0, mix(1.0, 1.45, smoothstep(0.45, 0.75, page.spread)), near_sun);
+    let count = clamp(u32(ceil(min(dense * texels * texels, 1.0) * f32(page.count))), 1u, page.count);
     let groups = (count + CHUNK - 1u) / CHUNK;
     let first = atomicAdd(&work.batches, groups);
     // charts.ts makes the list long enough for a whole store. A brick left out here would have no shadow until its chart
@@ -47,13 +51,12 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     if (page.count == 0u) { return; }
     let rel = from_eye(F, page.origin) + page.centre;
     let guess = i32(ceil(log2(max(length(rel) + page.reach, 1e-6) / FIRST_HALF)));
-    // Ground still too coarse for a small sun chart (`chart-splat.wgsl` caps splats at 48 texels) goes into the first sun
-    // chart whose texels are wide enough for its splats to meet without holes, instead of casting a sieve while zooming out.
-    let fit_sun = i32(ceil(log2(max(F.radius * page.spacing * f32(SUN_SIZE) / (96.0 * FIRST_HALF), 1.0))));
     // A brick goes into the smallest chart that holds it, and into the next one too while it is near that one's edge.
     for (var kind = 0u; kind < 2u; kind++) {
+        let size = select(TOP_SIZE, SUN_SIZE, kind == 0u);
+        let fit = i32(ceil(log2(max(F.radius * page.spacing * f32(size) / (96.0 * FIRST_HALF), 1.0))));
         let most = F.charts_from + select(TOP_CHARTS, SUN_CHARTS, kind == 0u);
-        for (var level = max(guess - 1, i32(F.charts_from)); level <= guess + 1 && u32(level) < most; level++) {
+        for (var level = max(guess - 1, i32(F.charts_from)); level <= guess + 2 && u32(level) < most; level++) {
             let l = u32(level);
             let which = chart_of(kind, l);
             let c = charts[which];
@@ -64,10 +67,12 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             }
             put(index, page, n.slide, which, c);
         }
-        if (kind == 0u && fit_sun > max(guess + 1, i32(F.charts_from) - 1) && u32(fit_sun) < most) {
-            let which = chart_of(0u, u32(fit_sun));
+        // Ground still too coarse for a small chart (chart-splat.wgsl stops at 48 texels a splat) goes into the first one
+        // whose texels are wide enough for its splats to meet, or its shadow would be a sieve.
+        if (fit > max(guess + 2, i32(F.charts_from) - 1) && u32(fit) < most) {
+            let which = chart_of(kind, u32(fit));
             let c = charts[which];
-            if (c.room != NOT_DUE && c.level == u32(fit_sun) && holds(c, rel, page.reach, 1.0)) {
+            if (c.room != NOT_DUE && c.level == u32(fit) && holds(c, rel, page.reach, 1.0)) {
                 put(index, page, n.slide, which, c);
             }
         }

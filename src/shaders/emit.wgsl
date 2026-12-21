@@ -4,7 +4,7 @@
 // spot: a new splat starts out as a piece of its parent and slides from there to itself.
 
 @group(0) @binding(0) var<storage, read> lists : array<List>;          // each brick's job, and the stones that touch it
-@group(0) @binding(1) var<storage, read> field : array<f16>;
+@group(0) @binding(1) var<storage, read> field : array<u32>;      // halves, two to a word
 @group(0) @binding(2) var<storage, read_write> pages : array<Page>;
 @group(0) @binding(3) var<storage, read_write> place : array<u32>;     // and the parent's look, from elder_from(F)
 @group(0) @binding(4) var<storage, read_write> look : array<vec2u>;
@@ -38,7 +38,7 @@ var<workgroup> least : atomic<i32>;
 var<workgroup> low : array<atomic<i32>, 3>;
 var<workgroup> high : array<atomic<i32>, 3>;
 
-fn weight(base: u32, c: vec3u) -> f32 { return f32(field[base + c.x + SIDE * (c.y + SIDE * c.z)]); }
+fn weight(base: u32, c: vec3u) -> f32 { let o = base + c.x + SIDE * (c.y + SIDE * c.z); return half_at(field[o >> 1u], o); }
 
 // Slope and value of the field at p, in cells.
 fn sample(base: u32, p: vec3f) -> vec4f {
@@ -50,7 +50,8 @@ fn sample(base: u32, p: vec3f) -> vec4f {
     for (var k = 0u; k < 4u; k++) {
         for (var j = 0u; j < 4u; j++) {
             let o = base + c.x + SIDE * (c.y + j + SIDE * (c.z + k));
-            let row = vec4f(f32(field[o]), f32(field[o + 1u]), f32(field[o + 2u]), f32(field[o + 3u]));
+            let word = o >> 1u;
+            let row = four_at(field[word], field[word + 1u], field[word + 2u], o);
             let s = dot(row, x);
             r += vec4f(dot(row, dx) * y[j] * z[k], s * dy[j] * z[k], s * y[j] * dz[k], s * y[j] * z[k]);
         }
@@ -130,7 +131,8 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) l:
         for (var z = 0u; z < 3u; z++) {
             for (var y = 0u; y < 3u; y++) {
                 let o = base + c.x + SIDE * (c.y + y + SIDE * (c.z + z));
-                s += select(1.0, 4.0, y == 1u) * select(1.0, 4.0, z == 1u) * (f32(field[o]) + 4.0 * f32(field[o + 1u]) + f32(field[o + 2u]));
+                let h = three_at(field[o >> 1u], field[(o >> 1u) + 1u], o);
+                s += select(1.0, 4.0, y == 1u) * select(1.0, 4.0, z == 1u) * (h.x + 4.0 * h.y + h.z);
             }
         }
         point[i] = with_stones(list, vec4f(0.0, 0.0, 0.0, s / 216.0), vec3f(c), job.level).field.w;

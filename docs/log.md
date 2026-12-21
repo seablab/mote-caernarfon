@@ -36,6 +36,200 @@ and check that every red or green door has solid masonry above its lintel, every
 interior as you strafe past, and `mote.ao(0)` vs `mote.ao(1)` switches the wall-to-pavement crease cleanly; then press `3` and
 click `Walk: Castle` to check that River Seiont reflects Eagle Tower without horizontal stripes.
 
+## 2026-12-21: the hull in merged cubes, and a brick refined in one workgroup
+
+Two of the five parts of Yowshi's pull request ([#5](https://github.com/3merillon/mote/pull/5)), merged as `811ea49`. Figures
+are main's two runs of `npm run bench` against three after the merge.
+
+The hull draws a whole brick as one cube of 4 x 4 x 4 cells and a full eighth as one of 2 x 2 x 2, and leaves the eighths
+under an open child to that child's own hull. The same cells are covered. The scale rides in bits 30 and 31 of each entry
+(`hang_hull` in `show.wgsl`, read in `hull.wgsl`). The hull pass runs 2.3 to 2.4 times faster: 3.56 against 1.47 ms standing
+at the start, 3.27 against 1.39 at 60 m up, 1.93 against 0.82 at 2 km.
+
+`refine.wgsl` makes a brick in one workgroup: the parent's weights go into workgroup memory, are subdivided along x, then along
+y and z, and the noise at the corners is worked out once a brick instead of in each of 27 workgroups. It takes about 15.4 KB of
+workgroup memory, inside the 25 the device asks for. The sums run in another order, so a weight may now and then round to the
+next half; every brick is made by the same code, so siblings still agree. The most a frame spends making ground: 6.97 against
+5.79 to 5.99 ms at 60 m up, 5.23 against 3.60 to 3.65 at 2 km, 3.53 against 2.64 to 2.67 from orbit. Its dispatches are
+(count, 1, 1) in `choose.wgsl` and `check-collect.wgsl`, and the splitting program reads its list from `LIST_BASE`.
+
+Whole frames at 4K: with every pixel 19.1 against 15.8 to 15.9 ms standing, 24.1 against 20.7 to 20.9 at 60 m up; with 1440
+lines 11.2 to 11.7 against 9.2 to 9.4 standing, 11.9 to 13.7 against 10.3 to 11.6 at 60 m up. The shade pass is not touched.
+
+Two checks came with it, "Separable B-spline subdivision matches 3D bit for bit" and "Merged hull blocks cover the exact same
+64 cells". Both test a copy of the shader's loop; reading back what `refine.wgsl` and `show.wgsl` write would make them
+stronger. `npm run check`: 82 of 82. Holes, alternated twice with main: low at 60 m/s 87 and 83 (main 81 and 67), at full
+speed 111 and 132 (114 and 135), running 21 and 20 (20 and 20). Coarse ground at your feet and every exact picture as on main.
+
+Held back, each for a pull request of its own:
+
+- **Fields kept on every fourth level only**, a quarter of the field store. Holes: coarse ground at your feet 269, 106 of them
+  to the sky (main 57, none to the sky); low at 60 m/s 8,322 (61); running 2,139 (13). An ancestor rebuilt when a brick splits
+  gathers its stones against the tree as it stands now, not as it stood when the original was made, so a child made today can
+  come from a slightly different parent than its siblings; and the walker reads ground up to four levels coarser. Worth another
+  design: an ancestor rebuilt bit for bit, the walker on the parent's field, room to spare in the store, no new hole anywhere.
+- **Shadow tiles with four bounds.** Every shadow as before against rays, but the shade 0.1 to 0.5 ms slower and the charts 0.1
+  to 0.2 ms with the sun dragged: four loads where one filtered sample was. The tile's own bounds are sound, and may pay with
+  one sample for the spread.
+- **Coloured light from the ground, and a sky that bounces more than once.** Shade near rock takes the colour of the ground
+  around it: closer to life, and a change of look for the eye to judge, not the checks, which were tuned to the old look
+  (shaded snow near rock 0.0588 to 0.0772). It wants tint levels blended as `sky_on` blends, a footprint fixed to the ground,
+  no light counted twice with the ground term, a check that values colour, and a switch to compare the two in the game.
+
+## 2026-12-20: shade under rocks, and smoother shadows
+
+With the square steps gone (below), these still showed: a bright strip with teeth on the snow under a boulder, which jumped as the
+eye moved; shade that grew lighter towards the rock; dark gashes and lips on rock that came and went as the eye drew back; dark
+bands under flying motes; specks of sun inside shadows; squares along the edges of far ones. "Before" is the engine without this
+entry and the next.
+
+**Under a rock** (`dome.wgsl`). Snow there took the skyline of a chart in which the rock is no more than a bump, and which chart
+that was hung on the distance to the eye. Now the edge of the rock is traced in eight directions and the valley is read beyond it,
+both in charts picked by the height of the roof, so nothing changes as the eye moves. Only ground that faces up is asked for a
+roof: steep walls took their own bumps for one. From just outside its edge a high rock is a wall, from just inside a roof with sky
+below it. That drew a hard line across the snow under the leaning rock, so the far side now opens up over 0.15 of the height.
+
+**Beside a rock.** A rock that shades a place shows it its shaded back, so it throws back sky light and no sun. Less sky light
+comes back than before too: 0.45 of it instead of 0.7, and from ground no paler than 0.45. Over twenty views that makes the darkest
+third of the picture up to 10 % darker.
+
+**Rock faces.** How far a place stands above the ground around it was counted in texels, so a dark lip climbed up every boulder one
+step per chart. It is in metres now, and steep faces read no chart finer than level 6.5.
+
+**Flying motes, fast flight.** Over a place where the larger chart held a mote or a boulder's top, `skyline` raised every horizon
+to a wall. The lift is never below zero now. What a chart knows fades out near the edge of the bricks it drew, so that one that
+lags hands over to the next. In fast flight the sky light is right now, but which part does it is not known: with this one taken
+out, or any other one tried, the check still passes.
+
+**Shadows** (`sun.wgsl`). They are looked up over 4 x 4 texels with smooth weights and in a ring around those. Near the hole in a
+chart the next smaller one decides. A sun that turns gently brings new charts in over 3 frames. The specks were holes one texel
+wide between steep splats: those reach a texel inward now, and craggy bricks near the eye are thinned less.
+
+| Check | Before | Now |
+| --- | ---: | ---: |
+| Tiles with a speck, at the boulder and at the cliff, 12 looks each | 81 and 10 | 0 and 0 |
+| Shaded snow beside the boulder, and further out | 0.235, 0.108 | 0.059, 0.079 |
+| Sky light in one frame: under the boulder, under a mote | 17.3 %, 24.6 % | 0.5 %, 0.1 % |
+| Sky light at 330 m/s, off settled charts | 3.57 % | 0.17 % |
+| Rock wall as the eye draws back, 99 % under | 16.1 % | 0.9 % |
+| Open ground falsely shaded, where two charts meet | 15.2 % | 9.6 % |
+| Points whose shadow goes back and forth in flight | 1.57 % | 0.61 % |
+| Sky among stones, the middle point off rays by | 3.0 % | 1.9 % |
+| Sky from under the leaning rock, the same | 3.5 % | 1.8 % |
+| Sky looking down from under it, the same | 5.5 % | 7.1 % |
+| Sun off after six hours dragged by in a second | 1.31 % | 0.06 % |
+
+Four new checks in `src/check/light.ts` hold this, and all four fail on the engine before. A check that hung on single texels gave
+another answer after other checks, because the sun's charts keep the way they lie while the sun moves. Those checks now lay the
+charts themselves, several ways (`asChartsTurn`), and judge specks and false shade by rays, not by brightness. Taken out one by
+one, these are each noticed: the reach of steep splats, the hand-over at the hole, the lift in `skyline`, the shaded backs, the
+floor for steep faces and the charts picked without steps. These are not: the metres, the fade near the edge of the bricks, the
+craggy bricks thinned less, the colour of the sky seen from a place, the smooth look-up, the gentle sun and the fade under a high
+rock. Those are for the eye to judge.
+
+**What it costs**, two runs each, alternating:
+
+| | Before | Now |
+| --- | ---: | ---: |
+| Shade, standing at the start | 2.63 ms | 3.17 ms |
+| Shade, looking at your feet | 3.46 ms | 4.68 ms |
+| Shade, looking down from under the leaning rock | 3.85 ms | 6.46 ms |
+| The sun's and the other charts, sun dragged | 4.62 ms | 4.18 ms |
+| Whole frame, 4K, standing at the start | 18.0 ms | 19.1 ms |
+| Whole frame, 4K, 60 m up | 21.5 ms | 24.1 ms |
+| The same with 1440 lines drawn | 12.6 ms | 13.7 ms |
+
+Most of it is tracing the edge of a rock: eight ways, up to eight steps each, in two charts. The card's memory is 5.1 GB at
+1920 x 1080, 0.1 less than before, because 16 layers keep the charts going out instead of 24.
+
+**Left as it is.** Flying low, near shadows tremble a little more: 99 % of points under 4.9 % in two seconds, 4.1 % before.
+Looking down from under the leaning rock the charts give 62.5 % of sky, rays 57.2 %. `npm run check`: all 80 pass, also the light
+checks alone.
+
+## 2026-12-20: square steps in the shade beside a boulder
+
+The owner found the shade of a boulder on snow ending, close to the rock, in a lighter band whose edge went in square steps.
+Two things made it.
+
+A chart from above took a roof where there was none. When a chart is filled from the next smaller one it keeps the upper
+surface, so a boulder's top covers every texel the boulder touches. `fill` in `chart-top.wgsl` passed that top down to the next
+smaller chart as a roof over the open snow beside the rock, in the larger chart's squares, and each smaller chart took the
+squares on again. Under a roof the sky light takes the place for buried and looks up to a chart in which the rock is no more
+than a bump. Now a chart takes a roof from the larger one only where it cannot have seen it itself: over a texel where it has
+no ground, or outside `SEEN` (0.75) of its half from its middle. Within that ball it surely drew every brick, since `holds` in
+`chart-cut.wgsl` takes a brick only if all of it lies within one half. A high arch over a place still comes down through every
+chart too small to hold it.
+
+The light thrown back came from the larger chart. There the rock is a bump and casts no shade, so the ground under the bulge
+shone with the sunny snow beyond. `glow_around` is now asked at the chart the place was in before it looked up for a roof.
+
+A first try judged each of the four texels by its own height before blending them, in `dome.wgsl`. It made no difference to the
+picture or the checks, so it was taken out again: the steps were the roof, not the blending.
+
+The new check, "The shade of a boulder has no steps", stands at the owner's view, draws every chart afresh, and asks for each
+point how buried the sky light took it to be (`buried`, a fourth number of `Sky` that only the check reads) and whether the
+chart from above sees anything standing over it. No point may be buried with nothing over it. With the fix, 264 of 21,383 points
+are taken for buried and none is open above; with roofs passed down as before, 471, of which 44 are open above, and it fails.
+
+`npm run check`: 75 of 75 in 548 s. Against the same run on main, only the sky under the leaning rock moved: looking down from
+under it the charts give 59.7 % of sky (was 59.1 %, rays 57.2 %), the middle point off by 5.9 % (was 5.5 %) and all but a tenth
+by 20.9 % (was 17.4 %); from under it 15.5 % (was 15.3 %, rays 18.0 %). Places at the rim of that overhang lost a roof they had
+been given wrongly. Among stones and over the valley every number is as it was. Main's two earlier full runs agree to the last
+digit on all four, so the change is real, and it is well inside the limits.
+
+`npm run bench`, two runs against two on main: the charts pass 0.01 to 0.02 ms either way, within the noise between runs,
+in every view; whole frames likewise.
+
+Photographed against main at the owner's view at 09:00, 16:56 and 18:24, from behind the boulder, from 40 m up and under the
+leaning rock: the steps are gone at all three hours, and the only other change is a crescent at the foot of each stone.
+
+Left as it was: under the bulge itself, where the rock does roof the snow, the place still takes the skyline of a chart in
+which the rock is a bump, less 15 %. That shows as a narrow strip of clear sky blue under the rock, smooth, whose edge has teeth
+one smallest-chart texel apart (1 to 2 cm). Rays would make it darker than the shade beside it; that needs to know how far the
+rock reaches out over the place.
+
+## 2026-12-20: a hint for laptops with two graphics cards
+
+Someone with a laptop and an RTX 2060 was told "This browser or graphics card lacks 64-bit atomics" in the latest Chrome. The
+2060 has them (a GTX 1080 Ti runs mote), so the browser was most likely drawing on the laptop's built-in graphics: mote cannot
+ask for the faster card, because Chrome on Windows ignores the wish. Not confirmed on that laptop.
+
+When the card offered is Intel's or AMD's, the message about missing features or limits now adds that the browser may be using
+the built-in card and, on Windows, where to set it to High performance (`builtInHint` in `src/gpu/device.ts`). The maker is read
+before those checks, and a browser without `adapter.info` still gets the plain message. Seen in the app's own browser, which
+lacks 64-bit atomics: on the RTX 3080 the message is as before; with the adapter made to say `intel`, the page shows the hint
+after it. No check runs this path, as every check needs a card that has what mote asks for.
+
+## 2026-12-20: the ground is kept in halves on every card, two to a word
+
+Gerry's pull request ([#1](https://github.com/3merillon/mote/pull/1), below) let cards without `shader-f16` in, with fields of
+4 bytes a weight. Forced onto the RTX 3080 with `?field=f32`, 60 of the 74 checks passed. Eleven failures came from the store:
+the fields must fit in one buffer of 2 GB, so it shrank from 2 to 1.3, and the same eleven fail with f16 and the store held to
+1.3 (the ground never settles at 1440p; at 4K 103,000 bricks were held, against 159,500). The other three came from the rounding:
+the world is partly made by the rounding of halves, so stones and the face of a cliff came out a little different, and checks
+that stand at a fixed place saw another one (where the beds cut holes, the eye was inside the rock).
+
+Now a field is 16-bit floats two to a `u32` on every card, written by `pack2x16float` and read by `unpack2x16float`, which every
+card has. `shader-f16` is not asked for at all. Packed as it came, the ground changed: standing on sand, 198,732 ground pixels
+against 202,229. The card's own packing rounds toward zero under D3D12: of 172,032 values it put 64,512 elsewhere than a cast
+to f16 does, half the points exactly between two halves and every one just above. `nearest_half` rounds first, to the nearest
+and ties to even, and the packing is then exact. A new check holds it to `Math.f16round`: all 172,032 alike.
+
+All 74 checks pass, and the new one. Every figure of the ground against the exact picture, of shade and of sky light is as on
+main; the rest stay within main's own spread from run to run. Bench, two runs each: the frame as before (4K, every pixel: 18.03
+and 18.03 ms, main 17.99 and 18.02). The most a frame spent making ground came out 0.1 to 0.27 ms above main's in four of five
+views (2 km up: 4.78 and 4.56 against 4.51 and 4.51), where main's two runs differ by up to 0.5 ms; a cost of the wider reads
+is not proven either way. Not tried on a card without `shader-f16`: Gerry's GTX 1080 Ti is the test.
+
+## 2026-12-19: terrain fields on adapters without shader-f16
+
+The browser can offer 64-bit atomics without half precision. This was observed on a GTX 1080 Ti
+with Chrome 159 on Linux. The field then uses four bytes per weight, with the same stride in weights.
+The largest store and the scratch space for the ray checks both respect the storage binding limit.
+Use `?field=f32` to exercise this on a card with half precision. Compare a low flight, orbit and
+the return to the ground. Watch for holes and failed allocations. The different rounding of coarse
+weights can change the positions of finer features.
+
 ## 2026-12-19: every pass fits in eight storage buffers
 
 No pass binds more than 8 storage buffers in one shader stage now, the WebGPU default that every card offers, so the

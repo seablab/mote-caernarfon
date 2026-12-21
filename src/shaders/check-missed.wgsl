@@ -5,7 +5,7 @@
 
 @group(0) @binding(0) var<storage, read> lists : array<List>;          // each with its job
 @group(0) @binding(1) var<storage, read> pages : array<Page>;
-@group(0) @binding(2) var<storage, read> fresh : array<f16>;
+@group(0) @binding(2) var<storage, read> fresh : array<u32>;       // halves, two to a word
 @group(0) @binding(4) var<storage, read_write> tally : array<atomic<u32>, 4>;      // empty bricks, with a surface, deepest cut, lists overrun
 @group(0) @binding(5) var<uniform> F : Frame;
 
@@ -25,7 +25,8 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) l:
                 let o = vec3u(k % 3u, (k / 3u) % 3u, k / 9u);
                 let w = select(vec3f(1.0), vec3f(4.0), o == vec3u(1u));
                 let t = c + o;
-                v += w.x * w.y * w.z * f32(fresh[group.x * STRIDE + t.x + SIDE * (t.y + SIDE * t.z)]);
+                let at_ = group.x * STRIDE + t.x + SIDE * (t.y + SIDE * t.z);
+                v += w.x * w.y * w.z * half_at(fresh[at_ >> 1u], at_);
             }
             v /= 216.0;
             for (var k = 0u; k < lists[group.x].near; k++) {
@@ -62,7 +63,8 @@ fn ground_in(slot: u32, q: vec3f) -> f32 {
     for (var k = 0u; k < 4u; k++) {
         for (var j = 0u; j < 4u; j++) {
             let o = slot * STRIDE + c.x + SIDE * (c.y + j + SIDE * (c.z + k));
-            r += dot(vec4f(f32(fresh[o]), f32(fresh[o + 1u]), f32(fresh[o + 2u]), f32(fresh[o + 3u])), x) * y[j] * z[k];
+            let word = o >> 1u;
+            r += dot(four_at(fresh[word], fresh[word + 1u], fresh[word + 2u], o), x) * y[j] * z[k];
         }
     }
     return r;

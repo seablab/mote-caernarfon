@@ -19,7 +19,7 @@ const KEPT = { sun: constant('SUN_KEPT'), top: constant('TOP_KEPT') };
 const FIRST_HALF = constant('FIRST_HALF');
 const HIGHEST = 26;                 // level of a chart that holds the whole world, seen from far out
 const NOT_DUE = 0xffffffff;
-const ROOMS = { sun: 8, top: 4 };   // charts drawn in one frame, at most: all of the sun's in a few frames while it is dragged
+const ROOMS = { sun: 6, top: 4 };   // charts drawn in one frame, at most: all of the sun's in a few frames while it is dragged
 const USUAL = { sun: 2, top: 1 };
 const FEWEST_BATCHES = 1 << 19;     // room in the list of what the charts of one frame draw, at the least: see `attach`
 const WORK_BYTES = 32;
@@ -27,7 +27,7 @@ const ANCHORED = 5000;              // metres the eye may go before the grid is 
 const STILL = 240;                  // frames without any change, after which charts are drawn anew only now and then
 const FADE = 8;                     // frames over which a chart drawn anew comes in from the one before
 const AGED = 3;                     // a chart is drawn anew by age once in this many rounds of all of them
-const SNAP = 0.003;                 // radians: a sun turned further than this since the one before shows the new one at once
+const SNAP = 0.0045;                // radians: a sun turned further than this since the one before shows the new one at once
 const SLOW = 16;                    // frames over which one drawn by age alone comes in: all that changes then is new ground
 const SPARE = 4;                    // layers kept free for charts the eye or the sun needs, while others come in slowly
 const ARRIVING = 30;                // frames after the ground last made something in which it still counts as changing
@@ -310,7 +310,7 @@ export class Charts {
                 pressing = fillHole ? 500 : went * 10 + sunTurned / (first === 0 ? 0.0012 : 0.0018);
                 // Not while it comes in, unless the sun, a fast-moving eye (`went >= 0.18`, inside `OVERLAP = 0.55`), or a
                 // newly retired inner chart (`fillHole`) needs its middle filled at once.
-                if (!fillHole && this.shown(i) < 1 && sunTurned < SNAP && went < 0.18 && this.hurry === 0) {
+                if (!fillHole && this.shown(i) < 1 && sunTurned < 0.003 && went < 0.18 && this.hurry === 0) {
                     if (pressing >= 0.25 || this.steppedUp) this.rush(i);
                     continue;
                 }
@@ -352,7 +352,8 @@ export class Charts {
             // Drawn before movement demands it, only new ground has changed: a stone that came since grows its shadow, rather
             // than throwing all of it in a few frames. While layers are left over for what the eye or the sun needs; and only
             // while the sun stands still, or moving shadows would linger for sixteen frames.
-            this.fadeOf[i] = first === 0 && pressing < 0.9 && !this.bornFade[i] && sunTurned < 1e-4 && this.freeSlots(first, count) > SPARE ? SLOW : FADE;
+            this.fadeOf[i] = first === 0 && sunTurned >= 0.0012 ? 3
+                : first === 0 && pressing < 0.9 && !this.bornFade[i] && sunTurned < 1e-4 && this.freeSlots(first, count) > SPARE ? SLOW : FADE;
             this.rushed[i] = false;
             const fIdx = first + (level - 1) % count;
             const finer = level > this.from ? this.charts[fIdx] : null;

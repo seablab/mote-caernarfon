@@ -7,7 +7,6 @@
 const REQUIRED: Readonly<Record<string, string>> = {
     'atomic-vec2u-min-max': '64-bit atomics',
     'subgroups': 'subgroups',
-    'shader-f16': '16-bit floats in shaders',
     'texture-formats-tier1': 'the wider set of texture formats',
     'float32-filterable': 'smooth look-ups of 32-bit textures',
 };
@@ -27,6 +26,19 @@ const NEEDED: readonly { limit: 'maxComputeWorkgroupStorageSize'; least: number;
     // emit.wgsl's shared arrays come to 24.6 KB; the 17 x 17 x 17 points of a brick's field alone are 19.2. The default is 16.
     { limit: 'maxComputeWorkgroupStorageSize', least: 25 * 1024, words: (n) => `${Math.floor(n / 1024)} KB shared by one workgroup` },
 ];
+
+/**
+ * Said after a failure when the card offered is Intel's or AMD's, the makers of built-in graphics. On a laptop with a
+ * second, faster card the browser may be drawing on the built-in one, which lacks what mote needs while the fast card
+ * has it, and mote cannot ask for the other card (see `openGpu`). Reported from a laptop with an RTX 2060, 2026-12-20.
+ */
+export function builtInHint(vendor: string, windows: boolean): string {
+    if (vendor !== 'intel' && vendor !== 'amd') return '';
+    const how = windows
+        ? ' In Windows, open Settings > System > Display > Graphics, set the browser to High performance, then quit the browser fully and open it again.'
+        : '';
+    return ` If this computer also has a faster graphics card, as many laptops do, the browser may be using the built-in one.${how}`;
+}
 
 /** This browser or card cannot run mote: the page says why, and what mote needs. `roomy`: a smaller store might do. */
 export class NoGpu extends Error {
@@ -54,15 +66,18 @@ export async function openGpu(onError: (message: string) => void): Promise<Gpu> 
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter) throw new NoGpu('The browser did not offer a graphics card. Check that hardware acceleration is on in its settings.');
 
+    // Read before the checks below, so a browser without `info` must still reach their plain message.
+    const maker = (adapter.info as GPUAdapterInfo | undefined)?.vendor ?? '';
+    const hint = builtInHint(maker, navigator.userAgent.includes('Windows'));
     const missing = Object.entries(REQUIRED).filter(([name]) => !adapter.features.has(name));
     if (missing.length > 0) {
-        throw new NoGpu(`This browser or graphics card lacks ${missing.map(([name, words]) => `${words} (${name})`).join(', ')}.`);
+        throw new NoGpu(`This browser or graphics card lacks ${missing.map(([name, words]) => `${words} (${name})`).join(', ')}.${hint}`);
     }
 
     const short = NEEDED.filter(({ limit, least }) => adapter.limits[limit] < least);
     if (short.length > 0) {
         const offered = short.map(({ limit, words }) => words(adapter.limits[limit])).join(' and ');
-        throw new NoGpu(`This browser lets the graphics card use ${offered}; mote needs ${short.map(({ least, words }) => words(least)).join(' and ')}.`);
+        throw new NoGpu(`This browser lets the graphics card use ${offered}; mote needs ${short.map(({ least, words }) => words(least)).join(' and ')}.${hint}`);
     }
 
     const timed = adapter.features.has('timestamp-query');

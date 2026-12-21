@@ -44,7 +44,7 @@ fn order() {
     let n = min(atomicLoad(&found.kids), arrayLength(&lists));
     let first = min(n, PART);
     orders[0] = first; orders[1] = 1u; orders[2] = 1u;
-    orders[3] = 27u; orders[4] = first; orders[5] = 1u;
+    orders[3] = first; orders[4] = 1u; orders[5] = 1u;
     orders[6] = n - first; orders[7] = 1u; orders[8] = 1u;
-    orders[9] = 27u; orders[10] = n - first; orders[11] = 1u;
+    orders[9] = n - first; orders[10] = 1u; orders[11] = 1u;
 }

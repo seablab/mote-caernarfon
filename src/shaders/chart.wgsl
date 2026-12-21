@@ -17,7 +17,7 @@ const TOP_CHARTS = 18u;
 const ALL_CHARTS = 38u;             // the sun's, then those from above
 const ON_HAND    = 76u;             // and after them all again, as they were before they were last drawn: a new one
                                     // comes in over a few frames, or every shadow and every sky it changes jumps
-const SUN_KEPT   = 24u;             // layers after the charts that keep the ones going out, of the sun's
+const SUN_KEPT   = 16u;             // layers after the charts that keep the ones going out, of the sun's
 const TOP_KEPT   = 18u;             // and of those from above. When none is free a new one shows at once
 const SUN_SIZE   = 2048u;           // texels along an edge
 const TOP_SIZE   = 1024u;

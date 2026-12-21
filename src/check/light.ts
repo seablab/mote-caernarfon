@@ -30,21 +30,23 @@ class Followed {
     private readonly t: Tools;
     private readonly points: GPUBuffer;
     private readonly answers: GPUBuffer;
-    private readonly programs: Record<'remember' | 'ask' | 'march_there' | 'march_all', GPUComputePipeline>;
+    private readonly programs: Record<'remember' | 'ask' | 'march_there' | 'march_all' | 'buried' | 'lit_at' | 'specks', GPUComputePipeline>;
 
     private constructor(t: Tools, programs: Followed['programs']) {
         this.t = t;
         this.programs = programs;
         const count = Math.floor(t.renderer.width / APART) * Math.floor(t.renderer.height / APART);
-        const { STORAGE, COPY_SRC } = GPUBufferUsage;
+        const { STORAGE, COPY_SRC, COPY_DST } = GPUBufferUsage;
         this.points = t.gpu.device.createBuffer({ size: count * 48, usage: STORAGE });
-        this.answers = t.gpu.device.createBuffer({ size: count * 16, usage: STORAGE | COPY_SRC });
+        this.answers = t.gpu.device.createBuffer({ size: count * 16, usage: STORAGE | COPY_SRC | COPY_DST });
     }
 
     static async here(t: Tools): Promise<Followed> {
-        const make = (entry: string): Promise<GPUComputePipeline> => computeProgram(t.gpu, 'check-shade', { entry, enable: ['f16'] });
-        const [remember, ask, march_there, march_all] = await Promise.all([make('remember'), make('ask'), make('march_there'), make('march_all')]);
-        const f = new Followed(t, { remember, ask, march_there, march_all });
+        const make = (entry: string): Promise<GPUComputePipeline> => computeProgram(t.gpu, 'check-shade', { entry });
+        const [remember, ask, march_there, march_all, buried, lit_at, specks] = await Promise.all([
+            make('remember'), make('ask'), make('march_there'), make('march_all'), make('buried'), make('lit_at'), make('specks'),
+        ]);
+        const f = new Followed(t, { remember, ask, march_there, march_all, buried, lit_at, specks });
         const { renderer } = t;
         f.run('remember', [renderer.uniform, ...Array<null>(9).fill(null), renderer.smoothed!.createView(), renderer.offsets!.createView(), f.points],
             Math.ceil(renderer.width / APART / 8), Math.ceil(renderer.height / APART / 8));
@@ -88,6 +90,43 @@ class Followed {
         return pairs;
     }
 
+    /** Four numbers a point: how buried the sky light took it to be, how many texels the chart's own top round it stands
+     *  over it, how far the ground there faces up, the share of sky. -1: no ground. */
+    async buried(): Promise<Float32Array> {
+        const { renderer, read } = this.t;
+        this.run('buried', [renderer.uniform, null, null, ...renderer.charts.looks, null, null, this.points, this.answers], Math.ceil(this.points.size / 48 / 64));
+        return new Float32Array(await read(this.answers));
+    }
+
+    /** Four numbers a point: sun free, r + g + b, r, and b in the drawn picture. -1: no ground. */
+    async litAt(): Promise<Float32Array> {
+        const { renderer, read } = this.t;
+        const [charts, depths, tiles, , , level, nearer] = renderer.charts.looks;
+        this.run('lit_at', [renderer.uniform, null, null, charts!, depths!, tiles!, null, null, level!, nearer!, renderer.smoothed!.createView(), null, this.points, this.answers],
+            Math.ceil(this.points.size / 48 / 64));
+        return new Float32Array(await read(this.answers));
+    }
+
+    /** How many tiles of 4 x 4 pixels inside `box` (`x0, y0, x1, y1`) hold a speck of sun where a ray says none arrives. */
+    async specks(box?: [number, number, number, number]): Promise<number> {
+        const { gpu, renderer, ground, read } = this.t;
+        const { nodes, field } = ground.ground!;
+        const rect = box ?? [20, 20, Math.floor(renderer.width * 0.88), renderer.height - 20];
+        const part = gpu.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+        gpu.device.queue.writeBuffer(part, 0, new Uint32Array(rect));
+        const encoder = gpu.device.createCommandEncoder();
+        encoder.clearBuffer(this.answers);
+        gpu.device.queue.submit([encoder.finish()]);
+        const [charts, depths, tiles, , , level, nearer] = renderer.charts.looks;
+        this.run('specks', [renderer.uniform, nodes, field, charts!, depths!, tiles!, null, null, level!, nearer!, renderer.smoothed!.createView(), renderer.offsets!.createView(), null, this.answers, part],
+            Math.ceil((rect[2]! - rect[0]!) / 8), Math.ceil((rect[3]! - rect[1]!) / 8));
+        const a = new Float32Array(await read(this.answers));
+        part.destroy();
+        let count = 0;
+        for (let i = 0; i < a.length; i += 4) if (a[i]! > 0.5) count++;
+        return count;
+    }
+
     destroy(): void { this.points.destroy(); this.answers.destroy(); }
 }
 
@@ -98,6 +137,7 @@ function apart(a: Float32Array, b: Float32Array, k: number): number[] {
     return d.sort((x, y) => x - y);
 }
 const at = (sorted: number[], share: number): number => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))] ?? NaN;
+const sum = (a: number[]): number => a.reduce((x, y) => x + y, 0);
 const percent = (v: number, digits = 1): string => `${(100 * v).toFixed(digits)} %`;
 
 export async function lightChecks(t: Tools): Promise<void> {
@@ -110,6 +150,29 @@ export async function lightChecks(t: Tools): Promise<void> {
     };
     /** Every chart anew, for the sun and the eye as they are now. */
     const afresh = async (): Promise<void> => { renderer.charts.hurry = 99; await frames(8); renderer.charts.hurry = 0; };
+
+    /** The same for `turns` ways the charts of the sun may lie, through a quarter turn. How a texel lies on the ground decides what light
+     * finds its way past it. The charts keep the way they lie while the sun moves, so from one look alone the answer hung on
+     * where the sun had been in the checks before. */
+    const asChartsTurn = async <T>(turns: number, look_: (f: Followed) => Promise<T>): Promise<T[]> => {
+        const found: T[] = [];
+        for (let turn = 0; turn < turns; turn++) {
+            lay(0.5 * Math.PI * turn / turns);
+            await afresh();
+            const f = await Followed.here(t);
+            found.push(await look_(f));
+            f.destroy();
+        }
+        return found;
+    };
+    /** Turns the sun's charts about the sun: at 0 one of their edges is level. */
+    const lay = (turn: number): void => {
+        const { sun } = look, far = Math.hypot(...camera.eye);
+        const up = camera.eye.map((v) => v / far) as Vec3;
+        const level: Vec3 = [up[1] * sun[2] - up[2] * sun[1], up[2] * sun[0] - up[0] * sun[2], up[0] * sun[1] - up[1] * sun[0]];
+        const size = Math.hypot(...level);
+        renderer.charts['north'] = level.map((v, k) => v / size * Math.cos(turn) + up[k]! * Math.sin(turn)) as Vec3;
+    };
 
     for (const [name, above, hours, pitch] of [['mountains in the evening', 700, 17.6, -0.2], ['hills in the evening', 60, 17.7, -0.25], ['a range from far up', 12000, 17.5, -0.6]] as const) {
         await check(`Shadows fall where rays to the sun say, ${name}`, async () => {
@@ -169,6 +232,411 @@ export async function lightChecks(t: Tools): Promise<void> {
             return report;
         });
     }
+
+    // The owner's view of 2026-12-19: a boulder on snow in the afternoon, a few metres off. Each chart from above keeps a
+    // boulder's top across every texel the boulder touches. Passed down to the next smaller chart as a roof, that roofed the
+    // open snow beside it in the larger chart's squares, the sky light took the place for buried under the rock, and its
+    // shade had a band of other light that ended in steps.
+    await check('The shade of a boulder has no steps', async () => {
+        renderer.resize(1600, 900);
+        const eye: Vec3 = [3351607.084441035, 3249949.6645677104, -4341352.98141288];
+        const heading: Vec3 = [0.7886880880841857, 0.007829883252727547, 0.6147436804411741];
+        const up = Math.hypot(...eye), pitch = -0.5135;
+        camera.look(eye, eye.map((v, k) => v + heading[k]! * Math.cos(pitch) + eye[k]! / up * Math.sin(pitch)) as Vec3);
+        renderer.deep = 0.8;
+        look.sun = [0.984286778758981, 0.17364817766693033, -0.0320288550095511];
+        await settle();
+        // A roof comes down one chart a frame. Drawn at the page's pace, how far it had come depended on the check before.
+        await afresh();
+        await frames(10);
+        const f = await Followed.here(t);
+        const a = await f.buried();
+        f.destroy();
+        let all = 0, buried = 0, open = 0;
+        for (let i = 0; i < a.length; i += 4) {
+            if (a[i]! < 0) continue;
+            all++;
+            if (a[i]! < 0.5) continue;
+            buried++;
+            if (a[i + 1]! < 3) open++;
+        }
+        const report = `${all} points, ${buried} taken for buried under a rock, ${open} of them with nothing over them in the chart from above`;
+        must(all > 5000 && buried > 20 && open <= 0.02 * buried, report);
+        return report;
+    });
+
+    // Close to the same boulder's shadow on snow. Steep splats on the stone's side must leave no pinholes in the sun chart
+    // that leak bright specks into the shade, and the rock's shaded back must not throw direct sun back onto the snow beside
+    // or under it and make that snow brighter than the shade further out.
+    await check('The shade of a boulder has no specks and darkens towards the rock', async () => {
+        renderer.resize(1920, 1080);
+        camera.look([3351607.225, 3249949.979, -4341352.3], [3351606.58, 3249949.064, -4341351.573]);
+        renderer.deep = 0.26;
+        look.sun = [0.984286778758981, 0.17364817766693033, -0.0320288550095511];
+        await settle();
+        await afresh();
+        await afresh();
+        await frames(10);
+        const f = await Followed.here(t);
+        await f.sky();
+        const sky = await f.ask();
+        const lit = await f.litAt();
+        f.destroy();
+        const specks = await asChartsTurn(12, (f) => f.specks());
+        let nearN = 0, nearSum = 0, nearRed = 0, farN = 0, farSum = 0, farRed = 0;
+        for (let i = 0; i < sky.length; i += 32) {
+            if (sky[i]! < 0 || lit[i]! > 0.01 || lit[i + 3]! < 0.032) continue;
+            const raySky = sky[i + 3]!;
+            if (raySky >= 0.42 && raySky <= 0.62) {
+                nearN++; nearSum += lit[i + 1]!; nearRed += lit[i + 2]!;
+            } else if (raySky >= 0.72 && raySky <= 0.88) {
+                farN++; farSum += lit[i + 1]!; farRed += lit[i + 2]!;
+            }
+        }
+        const nearMean = nearSum / Math.max(nearN, 1), farMean = farSum / Math.max(farN, 1);
+        const nearR = nearRed / Math.max(nearN, 1), farR = farRed / Math.max(farN, 1);
+
+        // High above a layered cliff butte at 1440 lines (`charts_from = 9`, `half_ = 256..512 m`), where fine cliff bricks
+        // are thinned onto mid-range sun charts: neither steep rock beds nor thinned splats may leak sun pinholes.
+        renderer.resize(2560, 1440);
+        const eEye: Vec3 = [1245647.9383769166, 3807066.022520222, -4958518.714782269];
+        const eHeading: Vec3 = [-0.9804039580355407, 0.09881716735723306, -0.17042079246306321];
+        const eUp = Math.hypot(...eEye), ePitch = -0.49760611828507506;
+        camera.look(eEye, eEye.map((v, k) => v + eHeading[k]! * Math.cos(ePitch) + eEye[k]! / eUp * Math.sin(ePitch)) as Vec3);
+        renderer.deep = 143;
+        look.sun = [-0.5113078386358879, 0.17364817766693033, -0.8416713162169962];
+        await settle();
+        const cliffSpecks = await asChartsTurn(12, (f) => f.specks([920, 840, 1600, 1020]));
+
+        const report = `speck tiles at the boulder ${specks.join(' ')}, at the cliff ${cliffSpecks.join(' ')}; shaded snow near the rock (${nearN} points) light ${nearMean.toFixed(4)} (red ${nearR.toFixed(4)}), further out (${farN} points) ${farMean.toFixed(4)} (red ${farR.toFixed(4)})`;
+        must(sum(specks) <= 3 && sum(cliffSpecks) <= 3 && nearN > 15 && farN > 40 && nearMean <= farMean * 1.02 && nearR <= farR * 1.15, report);
+        return report;
+    });
+
+    // Under a boulder's overhang and under a flying mote in the evening, the chart chosen for the overhang's rim and the
+    // valley beyond must come from the world-space roof height rather than camera distance, and a higher coarse top must not
+    // turn the horizon beside a flying mote into a dark wall.
+    await check('Sky light under a rock and a flying mote stays put while the eye moves', async () => {
+        renderer.resize(1600, 900);
+        const p1Eye: Vec3 = [3351607.084441035, 3249949.6645677104, -4341352.98141288];
+        const p1Heading: Vec3 = [0.7886880880841857, 0.007829883252727547, 0.6147436804411741];
+        const lookFrom = (eye: Vec3, heading: Vec3, pitch: number): void => {
+            const up = Math.hypot(...eye);
+            camera.look(eye, eye.map((v, k) => v + heading[k]! * Math.cos(pitch) + eye[k]! / up * Math.sin(pitch)) as Vec3);
+        };
+        lookFrom(p1Eye, p1Heading, -0.5135);
+        renderer.deep = 0.6;
+        look.sun = [0.984286778758981, 0.17364817766693033, -0.0320288550095511];
+        await settle();
+        await afresh();
+        await afresh();
+        await frames(10);
+        const fb = await Followed.here(t);
+        const bFirst = await fb.ask();
+        let bLast = bFirst, bStep = 0;
+        const { prepare } = t.ground;
+        t.ground.prepare = undefined;
+        const bAhead = camera.view().ahead;
+        for (let i = 0; i < 40; i++) {
+            camera.eye = camera.eye.map((v, k) => v + bAhead[k]! * 0.015) as Vec3;
+            await frames(1);
+            const now = await fb.ask();
+            bStep = Math.max(bStep, at(apart(bLast, now, 2), 0.999));
+            bLast = now;
+        }
+        t.ground.prepare = prepare;
+        const bWhole = at(apart(bFirst, bLast, 2), 0.995);
+        fb.destroy();
+
+        const p4Eye: Vec3 = [2969647.6632263158, 3434286.980505652, -4474184.366682757];
+        const p4Heading: Vec3 = [0.12333682758302116, -0.8250529780951563, -0.5514305126650768];
+        lookFrom(p4Eye, p4Heading, -0.20990611828507394);
+        renderer.deep = 100;
+        look.sun = [0.6575835469514006, 0.17364817766693033, 0.7330963027950484];
+        await settle();
+        await afresh();
+        await afresh();
+        await frames(12);
+        const fm = await Followed.here(t);
+        const pairs = await fm.sky();
+        const off = pairs.map(([a, b]) => Math.abs(a - b)).sort((x, y) => x - y);
+        const mFirst = await fm.ask();
+        // Follow the valley and hillock ground below the flying mote (rows below the top third, which holds the mote itself).
+        const groundFrom = Math.floor(renderer.height * 0.35 / APART) * Math.floor(renderer.width / APART) * 4;
+        let mLast = mFirst, mStep = 0;
+        const mPath = new Float32Array(mFirst.length);
+        t.ground.prepare = undefined;
+        const mAhead = camera.view().ahead;
+        for (let i = 0; i < 60; i++) {
+            camera.eye = camera.eye.map((v, k) => v + mAhead[k]! * (40 / 60)) as Vec3;
+            await frames(1);
+            const now = await fm.ask();
+            const step: number[] = [];
+            for (let k = groundFrom; k < now.length; k += 4) {
+                if (mLast[k]! >= 0 && now[k]! >= 0) {
+                    const dv = Math.abs(now[k + 2]! - mLast[k + 2]!);
+                    step.push(dv);
+                    mPath[k + 2]! += dv;
+                }
+            }
+            step.sort((x, y) => x - y);
+            mStep = Math.max(mStep, at(step, 0.99));
+            mLast = now;
+        }
+        t.ground.prepare = prepare;
+        const mBack: number[] = [];
+        for (let k = groundFrom; k < mPath.length; k += 4) {
+            if (mFirst[k]! >= 0 && mLast[k]! >= 0) mBack.push(mPath[k + 2]! - Math.abs(mLast[k + 2]! - mFirst[k + 2]!));
+        }
+        mBack.sort((x, y) => x - y);
+        fm.destroy();
+        const report = `boulder step ${percent(bStep)} (whole 99.5 % ${percent(bWhole)}); flying mote vs rays 95 % under ${percent(at(off, 0.95))}, ground step 99 % ${percent(mStep)} (tremble 99 % ${percent(at(mBack, 0.99))})`;
+        must(pairs.length > 500 && bStep < 0.04 && bWhole < 0.08 && at(off, 0.95) < 0.22 && mStep < 0.035 && at(mBack, 0.99) < 0.08, report);
+        return report;
+    });
+
+    // Flying fast into a large shaded mountain face: lagging top charts and bricks still coarse for small top charts must
+    // hand over smoothly to larger ones rather than showing empty skylines in jagged bands or ringing square blocks.
+    await check('Sky light holds across a shaded slope while flying fast', async () => {
+        renderer.resize(1600, 900);
+        const sEye: Vec3 = [3351565.0, 3249935.0, -4341385.0];
+        const sHeading: Vec3 = [0.7886880880841857, 0.007829883252727547, 0.6147436804411741];
+        const up = Math.hypot(...sEye), pitch = -0.32;
+        const lookSlope = (eye: Vec3): void => {
+            camera.look(eye, eye.map((v, k) => v + sHeading[k]! * Math.cos(pitch) + eye[k]! / up * Math.sin(pitch)) as Vec3);
+        };
+        lookSlope(sEye);
+        look.sun = new Day(sEye, 18.15).sun;
+        const ahead = camera.view().ahead;
+        const endEye = sEye.map((v, k) => v + ahead[k]! * (36 * 5.5)) as Vec3;
+        lookSlope(endEye);
+        renderer.deep = 12;
+        await settle();
+        const { prepare } = t.ground;
+        t.ground.prepare = undefined;
+        lookSlope(sEye);
+        renderer.deep = 110;
+        await afresh();
+        await frames(10);
+        for (let i = 0; i < 36; i++) {
+            camera.eye = camera.eye.map((v, k) => v + ahead[k]! * 5.5) as Vec3;
+            renderer.deep = 110 - (98 * (i + 1)) / 36;
+            await frames(1);
+        }
+        const f = await Followed.here(t);
+        const now = await f.ask();
+        await afresh();
+        await frames(12);
+        const truth = await f.ask();
+        t.ground.prepare = prepare;
+        f.destroy();
+        const d: number[] = [];
+        for (let i = 0; i < now.length; i += 4) if (now[i]! >= 0 && truth[i]! >= 0 && truth[i]! <= 0.02) d.push(Math.abs(now[i + 2]! - truth[i + 2]!));
+        d.sort((x, y) => x - y);
+        const mean = d.reduce((x, y) => x + y, 0) / Math.max(d.length, 1);
+        const report = `${d.length} shaded points at 330 m/s; sky off settled charts by ${percent(mean, 2)} on the mean, 99.5 % under ${percent(at(d, 0.995))}`;
+        must(d.length > 5000 && mean < 0.02 && at(d, 0.995) < 0.10, report);
+        return report;
+    });
+
+    // Close to a boulder wall, across boulders on a steep shaded sunset slope, and flying towards a valley shadow edge:
+    // vertical rock sides must not take small bumps above them for a roof, snow at a boulder's foot must not glow warmer
+    // than open shaded snow or leak sunward sky through the rock, rock undersides must keep their horizon sky, and bricks
+    // splitting across a sun chart's hole must not cycle distant shadow edges.
+    await check('Rocks on a shaded slope have no bright rings, wall spikes, or cycling far shadows', async () => {
+        renderer.resize(1600, 900);
+        const lookFrom = (eye: Vec3, heading: Vec3, pitch: number): void => {
+            const up = Math.hypot(...eye);
+            camera.look(eye, eye.map((v, k) => v + heading[k]! * Math.cos(pitch) + eye[k]! / up * Math.sin(pitch)) as Vec3);
+        };
+        const sun: Vec3 = [0.984286778758981, 0.17364817766693033, -0.0320288550095511];
+        look.sun = sun;
+
+        // 1. Close vertical rock face and rock-to-snow crease.
+        lookFrom([-572876.1762585228, 6076183.612344341, -1835910.863797801],
+            [0.6834675501176679, 0.26942850122374534, 0.6784396735631543], -0.2825);
+        renderer.deep = 0.33;
+        await settle();
+        await afresh();
+        await frames(10);
+        const fb = await Followed.here(t);
+        await fb.sky();
+        const skyB = await fb.ask();
+        const burB = await fb.buried();
+        fb.destroy();
+        let wallSpikes = 0, creaseN = 0, creaseBias = 0;
+        for (let i = 0; i < burB.length; i += 4) {
+            if (burB[i]! < 0) continue;
+            if (burB[i + 2]! < 0.04 && burB[i]! > 0.25) wallSpikes++;
+            if (i % 32 === 0 && burB[i]! > 0.5 && burB[i + 2]! > 0.45) {
+                creaseN++;
+                creaseBias += skyB[i + 2]! - skyB[i + 3]!;
+            }
+        }
+        const meanCrease = creaseBias / Math.max(creaseN, 1);
+
+        // 2. Boulders on a shaded hillside at 5 deg sunset: undersides and snow collars.
+        const aEye: Vec3 = [-618381.8792918472, 6081704.177479148, -1800263.9729855924];
+        const aHeading: Vec3 = [0.9930907348952018, 0.11166055328942091, 0.03609311713344362];
+        lookFrom(aEye, aHeading, -0.1187);
+        renderer.deep = 6.9;
+        await settle();
+        await afresh();
+        await frames(10);
+        const fa = await Followed.here(t);
+        await fa.sky();
+        const skyA = await fa.ask();
+        const burA = await fa.buried();
+        const litA = await fa.litAt();
+        fa.destroy();
+        let bellyN = 0, bellyErr = 0, ringN = 0, ringRed = 0, openN = 0, openRed = 0;
+        for (let i = 0; i < burA.length; i += 4) {
+            if (burA[i]! < 0 || litA[i]! > 0.01) continue;
+            const nUp = burA[i + 2]!;
+            if (i % 32 === 0 && nUp < -0.25) {
+                bellyN++;
+                bellyErr += Math.abs(skyA[i + 2]! - skyA[i + 3]!);
+            }
+            if (nUp > 0.65 && litA[i + 3]! > 0.008) {
+                if (burA[i]! > 0.35) { ringN++; ringRed += litA[i + 2]!; }
+                else if (burA[i]! < 0.05) { openN++; openRed += litA[i + 2]!; }
+            }
+        }
+        const meanBelly = bellyErr / Math.max(bellyN, 1);
+        const rRing = ringRed / Math.max(ringN, 1), rOpen = openRed / Math.max(openN, 1);
+
+        // 3. Far shadow edges while flying on, from charts drawn afresh, in three views of the slope that show many. A point
+        // cycles if its light goes back and forth: by more, on the way, than from the first frame to the last.
+        const up = Math.hypot(...aEye);
+        const lookOver = async (above: number, turn: number): Promise<void> => {
+            lookFrom(aEye.map((v) => v + (v / up) * above) as Vec3, aHeading, -0.1187);
+            camera.turn(turn);
+            renderer.deep = 8 + above;
+            await settle();
+            lay(0.4);
+            await afresh();
+            await frames(20);
+        };
+        let followed = 0, cycling = 0;
+        for (const [above, turn] of [[100, 2.6], [300, 1.57], [300, 2.6]] as const) {
+            await lookOver(above, turn);
+            const fs = await Followed.here(t);
+            const first = await fs.ask();
+            let last = first;
+            const path = new Float32Array(first.length);
+            const ahead = camera.view().ahead;
+            for (let i = 0; i < 40; i++) {
+                camera.eye = camera.eye.map((v, k) => v + ahead[k]! * (above / 25)) as Vec3;
+                await frames(1);
+                const now = await fs.ask();
+                for (let k = 0; k < now.length; k += 4) if (last[k]! >= 0 && now[k]! >= 0) path[k]! += Math.abs(now[k]! - last[k]!);
+                last = now;
+            }
+            fs.destroy();
+            for (let k = 0; k < path.length; k += 4) {
+                if (first[k]! < 0 || last[k]! < 0) continue;
+                followed++;
+                if (path[k]! - Math.abs(last[k]! - first[k]!) > 0.05) cycling++;
+            }
+        }
+
+        // The same slope from 200 m up, where two charts meet: bricks that split across the hole in the larger one shade
+        // ground there that lies open to the sun. Open: the rays of a point and of all eight round it get through.
+        await lookOver(200, 1.57);
+        const row = Math.floor(renderer.width / APART), around = [-row - 1, -row, -row + 1, -1, 0, 1, row - 1, row, row + 1];
+        let sunny = 0, shaded = 0;
+        for (const open of await asChartsTurn(8, (f) => f.ask(true))) {
+            for (let i = 0; i < open.length / 4; i++) {
+                if (i % row === 0 || i % row === row - 1 || open[i * 4]! < 0 || !around.every((d) => open[(i + d) * 4 + 1] === 1)) continue;
+                sunny++;
+                if (open[i * 4]! < 0.97) shaded++;
+            }
+        }
+
+        // 4. Close craggy boulder wall while zooming out: no dark self-wall gashes or chart-level pops.
+        const cEye: Vec3 = [-571136.0430919941, 6076231.729107249, -1834910.53802243];
+        const cHeading: Vec3 = [-0.9846616625374972, -0.12826946497264924, -0.11827237498470283];
+        lookFrom(cEye, cHeading, -0.1859);
+        renderer.deep = 0.35;
+        await settle();
+        await afresh();
+        await frames(10);
+        const fc = await Followed.here(t);
+        const cFirst = await fc.ask();
+        const burC = await fc.buried();
+        let wallGashes = 0;
+        for (let i = 0; i < burC.length; i += 4) {
+            if (burC[i]! >= 0 && Math.abs(burC[i + 2]!) < 0.25 && burC[i + 3]! < 0.22) wallGashes++;
+        }
+        const { prepare } = t.ground;
+        t.ground.prepare = undefined;
+        let cLast = cFirst, wallStep = 0;
+        const cAhead = camera.view().ahead;
+        for (let i = 0; i < 24; i++) {
+            camera.eye = camera.eye.map((v, k) => v - cAhead[k]! * 0.15) as Vec3;
+            renderer.deep = 0.35 + (1.1 * (i + 1)) / 24;
+            await frames(1);
+            const now = await fc.ask();
+            const step: number[] = [];
+            for (let k = 0; k < now.length; k += 4) {
+                if (cLast[k]! >= 0 && now[k]! >= 0 && Math.abs(burC[k + 2]!) < 0.35) step.push(Math.abs(now[k + 2]! - cLast[k + 2]!));
+            }
+            step.sort((x, y) => x - y);
+            wallStep = Math.max(wallStep, at(step, 0.99));
+            cLast = now;
+        }
+        t.ground.prepare = prepare;
+        const wallWhole: number[] = [];
+        for (let k = 0; k < cFirst.length; k += 4) {
+            if (cFirst[k]! >= 0 && cLast[k]! >= 0 && Math.abs(burC[k + 2]!) < 0.35) wallWhole.push(Math.abs(cLast[k + 2]! - cFirst[k + 2]!));
+        }
+        wallWhole.sort((x, y) => x - y);
+        const wallSwing = at(wallWhole, 0.99);
+        fc.destroy();
+
+        // 5. Boulder lower lip and flank while zooming out across top-chart levels: no stepped dark-lip growth.
+        const dEye: Vec3 = [-618375.6327062151, 6081688.651118076, -1800339.3478666334];
+        const dHeading: Vec3 = [0.9951542391201127, 0.09756076914912651, -0.012244863588468083];
+        lookFrom(dEye, dHeading, -0.1901);
+        renderer.deep = 4.4;
+        await settle();
+        await afresh();
+        await frames(10);
+        const fd = await Followed.here(t);
+        const dFirst = await fd.ask();
+        const burD = await fd.buried();
+        t.ground.prepare = undefined;
+        let dLast = dFirst, lipStep = 0;
+        const dAhead = camera.view().ahead;
+        for (let i = 0; i < 30; i++) {
+            camera.eye = camera.eye.map((v, k) => v - dAhead[k]! * (25 / 30)) as Vec3;
+            renderer.deep = 4.4 + (6.2 * (i + 1)) / 30;
+            await frames(1);
+            const now = await fd.ask();
+            const step: number[] = [];
+            for (let k = 0; k < now.length; k += 4) {
+                if (dLast[k]! >= 0 && now[k]! >= 0 && burD[k + 2]! < 0.55) step.push(Math.abs(now[k + 2]! - dLast[k + 2]!));
+            }
+            step.sort((x, y) => x - y);
+            lipStep = Math.max(lipStep, at(step, 0.99));
+            dLast = now;
+        }
+        t.ground.prepare = prepare;
+        const lipWhole: number[] = [];
+        for (let k = 0; k < dFirst.length; k += 4) {
+            if (dFirst[k]! >= 0 && dLast[k]! >= 0 && burD[k + 2]! < 0.55) lipWhole.push(Math.abs(dLast[k + 2]! - dFirst[k + 2]!));
+        }
+        lipWhole.sort((x, y) => x - y);
+        const lipSwing = at(lipWhole, 0.99);
+        fd.destroy();
+
+        const report = `wall spikes ${wallSpikes}, gashes ${wallGashes}, wall zoom swing 99 % ${percent(wallSwing)} (step ${percent(wallStep)}), crease bias ${percent(meanCrease)}; rock belly off rays by ${percent(meanBelly)}, collar red ${rRing.toFixed(4)} vs open snow ${rOpen.toFixed(4)}, boulder lip zoom swing 99 % ${percent(lipSwing)} (step ${percent(lipStep)}); shadows cycle in flight at ${percent(cycling / followed, 2)} of ${followed} points, ${percent(shaded / sunny)} of ${sunny} points open to the sun shaded`;
+        must(wallSpikes === 0 && wallGashes === 0 && wallWhole.length > 500 && wallSwing < 0.04 && wallStep < 0.015
+            && creaseN > 5 && Math.abs(meanCrease) < 0.08 && bellyN > 5 && meanBelly < 0.10
+            && ringN > 5 && openN > 100 && rRing <= rOpen * 0.95 && lipWhole.length > 500 && lipSwing < 0.12 && lipStep < 0.02
+            && followed > 30000 && cycling < 0.0095 * followed && sunny > 16000 && shaded < 0.115 * sunny, report);
+        return report;
+    });
 
     const cases = [['walking', 1.7, 1.5, 16.5, 0.5], ['walking into the sun', 1.7, 1.5, 16.5, 3.5], ['flying low', 40, 40, 17, 0.5], ['flying high', 1500, 400, 17.5, 0.5]] as const;
     for (const [name, above, speed, hours, side] of cases) {

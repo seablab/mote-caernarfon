@@ -11,7 +11,8 @@ import type { Scene } from '../scene/scene.ts';
 /** Of the world, metres. The shaders say it once. */
 export const RADIUS = Number(/const RADIUS\s*=\s*([\d.]+)/.exec(shaderText('field'))![1]);
 const STEP = Number(/const STEP\s*=\s*([\d.]+)/.exec(shaderText('field'))![1]);
-const FIELD_BYTES = 6860 * 2;       // STRIDE halves, field.wgsl
+/** A brick's weights: 16-bit floats, two to a word, on every card (field.wgsl). */
+export const FIELD_BYTES = Number(/const WORDS\s*=\s*(\d+)/.exec(shaderText('field'))![1]) * 4;
 const CHUNK = 64;
 export const MOST_FAMILIES = 384;   // made in one frame, at most
 const ROOT_COUNT = 64;
@@ -59,7 +60,11 @@ export interface Ground extends Scene {
     readonly room: Room;
 }
 
-export async function buildGround(gpu: Gpu, room: Room = roomOf(ROOM_SHARE), gisInput?: GisGpuResources): Promise<Ground> {
+export async function buildGround(
+    gpu: Gpu,
+    room: Room = roomOf(Math.min(ROOM_SHARE, largestRoom(gpu.device.limits))),
+    gisInput?: GisGpuResources,
+): Promise<Ground> {
     const ownedGis = gisInput ? null : createEmptyGisResources(gpu);
     const gis = gisInput ?? ownedGis!;
     const { device } = gpu;
@@ -113,12 +118,11 @@ export async function buildGround(gpu: Gpu, room: Room = roomOf(ROOM_SHARE), gis
     });
     const layout = device.createPipelineLayout({ label: 'choose', bindGroupLayouts: [shared] });
     const step = (entry: string): Promise<GPUComputePipeline> => computeProgram(gpu, 'choose', { entry, constants, layout });
-    const half = { enable: ['f16'], constants };
-    const splitting = { enable: ['f16'], constants: { ...constants, FOR_SPLITS: 1 } };
+    const splitting = { constants: { ...constants, FOR_SPLITS: 1 } };
     const [init, raise, skyline, choose, govern, retire, accept, order, commit, gather, gatherSplits, refine, refineSplits, emit, show] = await Promise.all([
         step('init'), step('raise'), step('skyline_out'), step('choose'), step('govern'), step('retire'), step('accept'), step('order'), step('commit'),
-        computeProgram(gpu, 'gather', half), computeProgram(gpu, 'gather', splitting), computeProgram(gpu, 'refine', half), computeProgram(gpu, 'refine', splitting),
-        computeProgram(gpu, 'emit', half), computeProgram(gpu, 'show', { constants }),
+        computeProgram(gpu, 'gather', { constants }), computeProgram(gpu, 'gather', splitting), computeProgram(gpu, 'refine', { constants }), computeProgram(gpu, 'refine', { constants: { ...constants, LIST_BASE: MOST_FAMILIES * 8 } }),
+        computeProgram(gpu, 'emit', { constants }), computeProgram(gpu, 'show', { constants }),
     ]);
 
     let groups: { choose: GPUBindGroup; gather: GPUBindGroup; gatherSplits: GPUBindGroup; splits: GPUBindGroup; kids: GPUBindGroup; emit: GPUBindGroup } | null = null;

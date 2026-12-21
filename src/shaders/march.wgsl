@@ -4,7 +4,7 @@
 
 @group(0) @binding(0) var<uniform> F : Frame;
 @group(0) @binding(1) var<storage, read> nodes : array<Node>;
-@group(0) @binding(2) var<storage, read> field : array<f16>;
+@group(0) @binding(2) var<storage, read> field : array<u32>;      // halves, two to a word
 
 struct Leaf { source : u32, level : u32, slide : f32, at : vec3i, low : vec3f, edge : f32, node : u32 }
 
@@ -51,7 +51,8 @@ fn coarse(leaf: Leaf, p: vec3f) -> vec4f {
     for (var k = 0u; k < 4u; k++) {
         for (var j = 0u; j < 4u; j++) {
             let o = base + c.x + SIDE * (c.y + j + SIDE * (c.z + k));
-            let row = vec4f(f32(field[o]), f32(field[o + 1u]), f32(field[o + 2u]), f32(field[o + 3u]));
+            let word = o >> 1u;
+            let row = four_at(field[word], field[word + 1u], field[word + 2u], o);
             let s = dot(row, x);
             r += vec4f(dot(row, dx) * y[j] * z[k], s * dy[j] * z[k], s * y[j] * dz[k], s * y[j] * z[k]);
         }

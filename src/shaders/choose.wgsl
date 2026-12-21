@@ -346,8 +346,8 @@ fn accept(@builtin(global_invocation_id) id: vec3u) {
 fn order() {
     let splits_now = atomicLoad(&control.splits);
     let kids_now = atomicLoad(&control.kids);
-    plans.orders[0] = 27u; plans.orders[1] = splits_now; plans.orders[2] = 1u;
-    plans.orders[3] = 27u; plans.orders[4] = kids_now; plans.orders[5] = 1u;
+    plans.orders[0] = splits_now; plans.orders[1] = 1u; plans.orders[2] = 1u;
+    plans.orders[3] = kids_now; plans.orders[4] = 1u; plans.orders[5] = 1u;
     plans.orders[6] = kids_now; plans.orders[7] = 1u; plans.orders[8] = 1u;
     plans.orders[9] = splits_now; plans.orders[10] = 1u; plans.orders[11] = 1u;
     control.made += splits_now;

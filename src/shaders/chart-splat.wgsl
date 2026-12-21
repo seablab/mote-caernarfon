@@ -28,7 +28,8 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
     let page = pages[index];
     let id = (entry.y & 0xffffffu) * CHUNK + i;
     let word = place[id];
-    var normal = unpack_normal(look[id].x);
+    let words = look[id];
+    var normal = unpack_normal(words.x);
     let slide = nodes[index].slide;
     var rel = from_eye(F, page.origin) + page.size * unpack_place(word);
     if (slide < 1.0) {
@@ -36,22 +37,35 @@ fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i:
         rel += way * (unpack_slide(word) * page.spacing * (1.0 - slide));
         normal = normalize(mix(way, normal, slide));
     }
+    let is_sun = which < SUN_CHARTS;
+    let near_sun = select(0.0, 1.0 - smoothstep(512.0, 1024.0, chart.half_), is_sun);
     let facing = dot(normal, chart.towards);
-    if (facing < 0.02) { return; }
+    if (facing < mix(0.02, -0.06, near_sun)) { return; }
+    let f_pos = max(facing, 0.025);
     let p = on_chart(chart, rel);
     let at = p.xy * f32(size);
-    let footprint = F.radius * max(page.spacing, chart.texel);
-    let r = min(footprint / chart.texel, WIDEST);
+    let thinned = near_sun * smoothstep(1.0, 0.45, page.spacing / chart.texel);
+    let r0 = min(F.radius * max(page.spacing, chart.texel) / chart.texel, WIDEST);
+    let r = min(max(r0, F.radius * max(page.spacing, chart.texel * mix(1.0, 1.25, thinned)) / chart.texel), WIDEST);
     let lo = max(vec2i(ceil(at - r - 0.5)), vec2i(0));
     let hi = min(vec2i(floor(at + r - 0.5)), vec2i(i32(size) - 1));
-    // Along the plane of the disc: how much higher for a step to the right, and up.
-    let lean = -vec2f(dot(normal, chart.right), dot(normal, chart.up)) / facing;
+    // Along the plane of the disc: how much higher for a step to the right, and up. On a steep stone or thinned cliff
+    // bed a disc projects narrower than a texel and slips between texel centres, leaving pinholes that leak sun specks
+    // inside a shadow. Reaching inward by a texel closes them, on charts of less than a kilometre: ridges would grow wider.
+    let n_xy = vec2f(dot(normal, chart.right), dot(normal, chart.up));
+    let lean = -n_xy / f_pos;
+    let lim = r0 * sqrt(max(0.0, 1.0 - f_pos * f_pos));
+    let min_minor = mix(0.92, 1.18, thinned) * near_sun;
+    let inward = select(1.0, f_pos / max(f_pos, min(min_minor / max(r, 1.0), 1.0)), is_sun);
     for (var y = lo.y; y <= hi.y; y++) {
         for (var x = lo.x; x <= hi.x; x++) {
             let off = vec2f(vec2i(x, y)) + 0.5 - at;
+            let o2 = dot(off, off);
             let rise = dot(off, lean);
-            if (dot(off, off) + rise * rise > r * r) { continue; }
-            atomicMax(&heights[chart.room + u32(y) * size + u32(x)], pack_height(p.z + rise / f32(size)));
+            let reach = select(rise, rise * inward, rise > 0.0);
+            if (o2 + reach * reach > r * r) { continue; }
+            let dz = clamp(rise, -lim, min(lim, sqrt(max(0.0, r0 * r0 - min(o2, r0 * r0)))));
+            atomicMax(&heights[chart.room + u32(y) * size + u32(x)], pack_height(p.z + dz / f32(size)));
         }
     }
 }

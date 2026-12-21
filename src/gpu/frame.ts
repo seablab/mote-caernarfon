@@ -681,7 +681,7 @@ async function loadPrograms(gpu: Gpu, format: GPUTextureFormat): Promise<Program
         computeProgram(gpu, 'shade'),
         computeProgram(gpu, 'filter'),
         computeProgram(gpu, 'pops'),
-        computeProgram(gpu, 'feet', { enable: ['f16'] }),
+        computeProgram(gpu, 'feet'),
         present(),
     ]);
     return { cut, finish, hull: hulls, splat, wide: wides, shade, filter, pops, feet, present: shown };

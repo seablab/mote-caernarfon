@@ -11,11 +11,32 @@
 @group(0) @binding(6) var<storage, read_write> control : Control;
 
 // A brick's solid blocks go on a list of their own. They are drawn first, as depth nobody sees.
-fn hang_hull(index: u32, page: Page) {
-    let solid = vec2u(table[hull_from(F) + 2u * index], table[hull_from(F) + 2u * index + 1u]);
-    let count = countOneBits(solid.x) + countOneBits(solid.y);
-    if (count == 0u || !in_view(F, from_eye(F, page.origin) + page.size * 0.5, page.size * 0.8661)) { return; }
+// Bits 30..31 of each entry hold the cube's scale (0: 1x1x1, 1: 2x2x2, 2: 4x4x4), merging full octants.
+fn hang_hull(index: u32, page: Page, keep: vec2u) {
+    var solid = vec2u(table[hull_from(F) + 2u * index], table[hull_from(F) + 2u * index + 1u]) & keep;
+    if ((solid.x | solid.y) == 0u || !in_view(F, from_eye(F, page.origin) + page.size * 0.5, page.size * 0.8661)) { return; }
+    if (solid.x == 0xffffffffu && solid.y == 0xffffffffu) {
+        let at = atomicAdd(&drawing.work.hull_blocks, 1u);
+        if (at < arrayLength(&blocks)) { blocks[at] = index | (2u << 30u); }
+        return;
+    }
+    var octs = 0u;
+    for (var o = 0u; o < 8u; o++) {
+        let m = 0x00330033u << (((o & 1u) * 2u) + (((o >> 1u) & 1u) * 8u));
+        let w = select(solid.y, solid.x, (o & 4u) == 0u);
+        if ((w & m) == m) {
+            octs |= 1u << o;
+            if ((o & 4u) == 0u) { solid.x &= ~m; } else { solid.y &= ~m; }
+        }
+    }
+    let count = countOneBits(octs) + countOneBits(solid.x) + countOneBits(solid.y);
     var at = atomicAdd(&drawing.work.hull_blocks, count);
+    for (var bits = octs; bits != 0u; bits &= bits - 1u) {
+        let o = firstTrailingBit(bits);
+        let b = ((o & 1u) * 2u) | (((o >> 1u) & 1u) * 8u) | ((o >> 2u) * 32u);
+        if (at < arrayLength(&blocks)) { blocks[at] = index | (b << 24u) | (1u << 30u); }
+        at++;
+    }
     for (var half_ = 0u; half_ < 2u; half_++) {
         for (var bits = solid[half_]; bits != 0u; bits &= bits - 1u) {
             if (at < arrayLength(&blocks)) { blocks[at] = index | ((firstTrailingBit(bits) + 32u * half_) << 24u); }
@@ -34,12 +55,18 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let page = pages[index];
     if ((n.state & OPEN) != 0u) {
         // The hull hangs on the parents of what is drawn: coarse enough to be few, close enough to be useful.
+        // Only for the eighths whose child is not open itself: an open child hangs its own, finer hull.
+        var keep = vec2u(0u);
         for (var o = 0u; o < 8u; o++) {
-            if ((nodes[n.kids * 8u + o].state & OPEN) == 0u) { hang_hull(index, page); break; }
+            if ((nodes[n.kids * 8u + o].state & OPEN) == 0u) {
+                let m = 0x00330033u << (((o & 1u) * 2u) + (((o >> 1u) & 1u) * 8u));
+                if ((o & 4u) == 0u) { keep.x |= m; } else { keep.y |= m; }
+            }
         }
+        if ((keep.x | keep.y) != 0u) { hang_hull(index, page, keep); }
         return;
     }
-    if (n.parent == NONE) { hang_hull(index, page); }
+    if (n.parent == NONE) { hang_hull(index, page, vec2u(0xffffffffu)); }
     if (page.count == 0u) { return; }
 
     let rel = from_eye(F, page.origin) + page.centre;
