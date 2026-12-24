@@ -1,6 +1,6 @@
 {
   "name": "caernarfon-temporal-twin",
-  "description": "Caernarfon & Segontium 3-Era Real-Terrain GIS Temporal Twin (mote.gs WebGPU + Tornus Mode 2 + Dynamic SPxF)",
+  "description": "Caernarfon & Segontium 4-Era Real-Terrain GIS Temporal Twin (mote.gs WebGPU + Tornus Mode 2 + Dynamic SPxF)",
   "mode": "wrap",
   "defaultTier": "systems",
   "capabilities": {
@@ -10,7 +10,18 @@
     "gpuInstancing": true,
     "foliageScatter": true,
     "realTerrainDem": true,
-    "assetApiHint": "Use Tornus /api/tornus/assets/pack or /api/tornus/assets/resolve (Poly Haven + AmbientCG CC0) with src/gpu/pbrAssets.ts (13-layer texture_2d_array PBR) and src/gpu/instancedProps.ts (GPU-instanced glTF 2.0 + alpha-card foliage)."
+    "characterGlb": true,
+    "npcCrowd": true,
+    "multilingualTts": true,
+    "pathTracing": false,
+    "assetApiHint": "Use Tornus /api/tornus/assets/pack or /api/tornus/assets/resolve (Poly Haven + AmbientCG + Objaverse + Smithsonian CC0) with src/gpu/pbrAssets.ts (13-layer texture_2d_array PBR) and src/gpu/instancedProps.ts (GPU-instanced glTF 2.0/GLB + alpha-card foliage). For living Roman/Medieval/Victorian/Modern characters, compile rigged .glb models via POST /api/tornus/character/compile (loads in bind pose via loadGltfModel), coordinate crowds via POST /api/npc/decide-batch, and synthesize Latin/Welsh/English voice via POST /api/npc/tts."
+  },
+  "lookdev": {
+    "maxPasses": 3,
+    "targetScore": 88,
+    "usePathTraceOracle": false,
+    "maxUsd": 0.5,
+    "visionProvider": "auto"
   },
   "layers": {
     "layer0_exclude": [
@@ -25,6 +36,15 @@
       "src/check/**",
       "src/bench/**",
       "docs/log.md",
+      "docs/performance-pass.md",
+      "docs/caernarfon-4era-timelapse.gif",
+      "src/gpu/LICENSE-pmndrs-upscaler.txt",
+      "Start-Caernarfon.bat",
+      ".gitattributes",
+      ".gitignore",
+      "LICENSE",
+      "CLAUDE.md",
+      "vercel.json",
       "package-lock.json",
       "bench.html",
       "check.html"
@@ -37,6 +57,9 @@
       "AGENTS.md",
       "README.md",
       "docs/plan.md",
+      "src/loading.ts",
+      "src/steady.ts",
+      "src/scene/**",
       "src/gpu/device.ts",
       "src/gpu/layout.ts",
       "src/gpu/timing.ts",
@@ -47,10 +70,19 @@
       "src/shaders/common.wgsl",
       "src/shaders/survey.wgsl",
       "src/shaders/props-shadow.wgsl",
+      "src/shaders/asked.wgsl",
+      "src/shaders/behind.wgsl",
       "src/shaders/choose.wgsl",
       "src/shaders/cut.wgsl",
+      "src/shaders/empty.wgsl",
       "src/shaders/hull.wgsl",
+      "src/shaders/marbles.wgsl",
+      "src/shaders/march.wgsl",
+      "src/shaders/nearest32.wgsl",
+      "src/shaders/nearest64.wgsl",
+      "src/shaders/skyline.wgsl",
       "src/shaders/splat.wgsl",
+      "src/shaders/ties.wgsl",
       "src/shaders/wide.wgsl",
       "src/shaders/show.wgsl",
       "src/shaders/filter.wgsl",
@@ -96,7 +128,9 @@
       "src/shaders/dome.wgsl",
       "src/shaders/light.wgsl",
       "src/shaders/props.wgsl",
-      "src/shaders/instanced-props.wgsl"
+      "src/shaders/instanced-props.wgsl",
+      "src/shaders/instanced-shadow.wgsl",
+      "src/shaders/vbao.wgsl"
     ],
     "layer2a_content": [
       "src/world/spawns.ts",
@@ -149,12 +183,17 @@
       },
       {
         "id": "tornus_aaa_playbooks",
-        "label": "Tornus AAA WebGPU PBR/glTF & GIS Playbooks",
+        "label": "Tornus AAA WebGPU PBR/glTF, GIS, Characters, Crowds & Foley Playbooks",
         "paths": [
           "tornus://playbooks/webgpu-aaa-pbr-gltf",
-          "tornus://playbooks/real-world-gis-terrain"
+          "tornus://playbooks/real-world-gis-terrain",
+          "tornus://playbooks/host-agnostic-characters-and-crowds",
+          "tornus://playbooks/procedural-foliage-and-live-systems",
+          "tornus://playbooks/procedural-animation-and-staging",
+          "tornus://playbooks/interactive-spaces-and-foley",
+          "tornus://playbooks/webgpu-wgsl-compute-bridge"
         ],
-        "maxTokens": 120000
+        "maxTokens": 165000
       }
     ]
   },
