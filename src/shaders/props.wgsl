@@ -1070,7 +1070,12 @@ fn fs_main(in: PropOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     let px = vec2i(in.pos.xy);
     let terrain_pix = textureLoad(terrain_pic, px, 0);
     let terrain_near = terrain_pix.a;
-    let my_near = min((1.0 / in.cz) * F.deep, 60000.0);
+    // Roads & sidewalks (colour.a >= 0, emissive.a <= -9.5) sit close to 1 m LiDAR splats whose f16 depth oscillates at
+    // shallow walking angles; give road fragments a small grazing-angle bias against terrain_pic ONLY
+    // (real hills/cliffs still occlude roads cleanly, and hardware depth32float is untouched for prop-vs-prop).
+    let is_road_frag = in.colour.a >= 0.0 && in.emissive.a <= -9.5;
+    let occ_cz = select(in.cz, max(F.near, in.cz - (0.42 + in.cz * 0.015)), is_road_frag);
+    let my_near = min((1.0 / occ_cz) * F.deep, 60000.0);
     // Pixel-accurate occlusion behind Gaussian splat mountains, cliffs, boulders & pebbles
     if (terrain_near > 0.0 && my_near < terrain_near) { discard; }
 

@@ -1032,13 +1032,14 @@ function addBngRoadRibbon(
     const kerbW = swW > 0.1 ? 0.16 : 0.0;
     const kerbH = swW > 0.1 ? 0.14 : 0.0;
     const vergeW = Math.max(0.65, Math.min(1.25, widthM * 0.22));
-    const deckLift = (opts.deckLift ?? 0.21) + (opts.layerBiasM ?? 0.0);
+    const deckLift = (opts.deckLift ?? 0.25) + (opts.layerBiasM ?? 0.0);
     const bridgeAlt = opts.bridgeMinAlt ?? 4.2;
     const surfFlags = opts.urbanMarkings ? 1.0 : 0.0;
 
     interface DensePt { e: number; n: number; uM: number; gMax: number; gMin: number; alt: number; isBridge: boolean }
     const dense: DensePt[] = [];
     let accU = 0;
+    const outerReach = hw + kerbW + swW;
     for (let i = 0; i < pts.length - 1; i++) {
         const [e0, n0] = pts[i]!;
         const [e1, n1] = pts[i + 1]!;
@@ -1051,13 +1052,15 @@ function addBngRoadRibbon(
             const t = s / steps;
             const e = e0 + (e1 - e0) * t;
             const n = n0 + (n1 - n0) * t;
-            // Sample max terrain elevation across the FULL carriageway width so LiDAR hills NEVER poke through the deck!
+            // Sample max terrain elevation across the FULL carriageway + sidewalk width so LiDAR splats NEVER poke through road or pavement!
             const gC = gis.sampleElevation(e, n);
             const gL = gis.sampleElevation(e + pe * hw, n + pn * hw);
             const gR = gis.sampleElevation(e - pe * hw, n - pn * hw);
             const gML = gis.sampleElevation(e + pe * hw * 0.5, n + pn * hw * 0.5);
             const gMR = gis.sampleElevation(e - pe * hw * 0.5, n - pn * hw * 0.5);
-            const gMax = Math.max(gC, gL, gR, gML, gMR);
+            const gSL = swW > 0.1 ? gis.sampleElevation(e + pe * outerReach, n + pn * outerReach) : gL;
+            const gSR = swW > 0.1 ? gis.sampleElevation(e - pe * outerReach, n - pn * outerReach) : gR;
+            const gMax = Math.max(gC, gL, gR, gML, gMR, gSL, gSR);
             const gMin = Math.min(gC, gL, gR);
             const isBridge = Boolean(opts.forceBridge) || gC < 1.15;
             const minDeck = isBridge ? Math.max(gMax + 0.55, bridgeAlt) : gMax + deckLift;
@@ -1080,21 +1083,22 @@ function addBngRoadRibbon(
         }
     }
 
-    // Gentle longitudinal vertical smoothing while strictly maintaining terrain clearance across every station!
+    // Gentle longitudinal vertical smoothing while strictly preserving per-road layerBiasM clearance (never clamping two roads to the same floor!)
+    const minSmoothLift = Math.max(0.18, deckLift - 0.025);
     for (let pass = 0; pass < 6; pass++) {
         for (let i = 1; i < dense.length - 1; i++) {
             const d = dense[i]!;
             const sm = 0.25 * dense[i - 1]!.alt + 0.5 * d.alt + 0.25 * dense[i + 1]!.alt;
             const flyArch = opts.forceBridge && d.gMax > 3.5 ? 1.35 * Math.sin(Math.PI * (d.uM / totalLen)) : 0;
-            const floorAlt = d.isBridge ? Math.max(d.gMax + 0.48 + flyArch, bridgeAlt) : d.gMax + Math.max(0.16, deckLift * 0.80);
+            const floorAlt = d.isBridge ? Math.max(d.gMax + 0.48 + flyArch, bridgeAlt) : d.gMax + minSmoothLift;
             d.alt = Math.max(sm, floorAlt);
         }
     }
 
-    // Subtle end-taper on non-bridge urban street endpoints so T-junctions & roundabouts tuck cleanly without hard lips
+    // Gentle end-taper on non-bridge urban street endpoints (keeps terrain clearance while avoiding hard junction lips)
     if (!opts.forceBridge && dense.length >= 4) {
-        if (!dense[0]!.isBridge) dense[0]!.alt -= 0.04;
-        if (!dense[dense.length - 1]!.isBridge) dense[dense.length - 1]!.alt -= 0.04;
+        if (!dense[0]!.isBridge) dense[0]!.alt -= 0.014;
+        if (!dense[dense.length - 1]!.isBridge) dense[dense.length - 1]!.alt -= 0.014;
     }
 
     interface Station {
@@ -1849,38 +1853,44 @@ function buildEraRoads(gis: GisGpuResources, era: HistoricalEra): PropInstance {
             [247945, 362685], [248120, 362595], [248320, 362495], [248465, 362428],
         ], 3.8, MAT.earthTrack, MAT.dryStoneWall, { railStyle: 'none', roadCode: 12, sidewalkW: 0 });
 
-        // Real intra-mural medieval cobble lanes (`Stryd Fawr` & `Stryd y Castell`)
-        addBngRoadRibbon(wb, gis, [[247708, 362820], [247808, 362819], [247904, 362826]], 4.0, MAT.cobbleRoad, MAT.edwardLimestone, { railStyle: 'none', smoothCorners: false, roadCode: 11, sidewalkW: 0.80 });
-        addBngRoadRibbon(wb, gis, [[247805, 362707], [247808, 362819], [247820, 362936]], 3.8, MAT.cobbleRoad, MAT.edwardLimestone, { railStyle: 'none', smoothCorners: false, roadCode: 11, sidewalkW: 0.80 });
+        // Real intra-mural medieval cobble lanes (`Stryd Fawr` & `Stryd y Castell`) — distinct layerBiasM prevents crossing Z-fighting
+        addBngRoadRibbon(wb, gis, [[247708, 362820], [247808, 362819], [247904, 362826]], 4.0, MAT.cobbleRoad, MAT.edwardLimestone, { railStyle: 'none', smoothCorners: false, roadCode: 11, sidewalkW: 0.80, layerBiasM: 0.025 });
+        addBngRoadRibbon(wb, gis, [[247805, 362707], [247808, 362819], [247820, 362936]], 3.8, MAT.cobbleRoad, MAT.edwardLimestone, { railStyle: 'none', smoothCorners: false, roadCode: 11, sidewalkW: 0.80, layerBiasM: 0.0 });
     } else if (era === 'victorian_1890') {
         // Real Pont yr Aber Swing Bridge connecting North-bank Slate Quay to Coed Helen!
-        addBngRoadRibbon(wb, gis, pontYrAber, 3.8, MAT.welshStone, MAT.ironDark, { bridgeMinAlt: 4.2, railStyle: 'steel', forceBridge: true, smoothCorners: false, roadCode: 11, sidewalkW: 0.65 });
+        addBngRoadRibbon(wb, gis, pontYrAber, 3.8, MAT.welshStone, MAT.ironDark, { bridgeMinAlt: 4.2, railStyle: 'steel', forceBridge: true, smoothCorners: false, roadCode: 11, sidewalkW: 0.65, layerBiasM: 0.06 });
 
         // Real Welsh Highland / Nantlle Narrow-Gauge Slate Railway traced directly from OSM railway polylines!
         const whrWays = gis.osmRoads.filter((r) => r.railway);
-        for (const rw of whrWays) {
+        for (let wi = 0; wi < whrWays.length; wi++) {
+            const rw = whrWays[wi]!;
+            const micro = ((rw.id * 2654435761) >>> 0) % 7 * 0.004;
             for (const seg of clipPolylineToBounds(rw.pts, 247150, 249100, 361650, 363600)) {
-                addBngRoadRibbon(wb, gis, seg, 2.6, MAT.blueSlateStack, MAT.ironDark, { bridgeMinAlt: 4.0, railStyle: 'steel', deckLift: 0.28, smoothCorners: false, stepM: 3.0, roadCode: 13, sidewalkW: 0 });
+                addBngRoadRibbon(wb, gis, seg, 2.6, MAT.blueSlateStack, MAT.ironDark, { bridgeMinAlt: 4.0, railStyle: 'steel', deckLift: 0.30, smoothCorners: false, stepM: 3.0, roadCode: 13, sidewalkW: 0, layerBiasM: 0.08 + micro });
             }
         }
         // Quay spur connecting Welsh Highland terminal (`[248010, 362556]`) right onto North-bank Slate Quay!
-        addBngRoadRibbon(wb, gis, [[248010, 362556], [247925, 362575], [247835, 362598], [247735, 362614]], 2.5, MAT.blueSlateStack, MAT.ironDark, { railStyle: 'steel', deckLift: 0.26, smoothCorners: false, roadCode: 13, sidewalkW: 0 });
+        addBngRoadRibbon(wb, gis, [[248010, 362556], [247925, 362575], [247835, 362598], [247735, 362614]], 2.5, MAT.blueSlateStack, MAT.ironDark, { railStyle: 'steel', deckLift: 0.30, smoothCorners: false, roadCode: 13, sidewalkW: 0, layerBiasM: 0.115 });
 
-        // Real OSM Victorian town streets with authentic granite cobbles, curbs & flagstone sidewalks!
+        // Real OSM Victorian town streets with authentic granite cobbles, curbs & flagstone sidewalks (per-road micro-offset prevents junction Z-fighting)!
         const keepNames = /Pool Street|Constantine Road|Ffordd Santes Helen|Stryd Fawr|Stryd yr Eglwys|Stryd y Castell|Y Maes|Pen Deitsh|Bangor Street|Crown Street|Bridge Street|Castle Ditch|Northgate/i;
-        for (const r of gis.osmRoads) {
+        for (let ri = 0; ri < gis.osmRoads.length; ri++) {
+            const r = gis.osmRoads[ri]!;
             if (r.railway) continue;
             if (!r.name || !keepNames.test(r.name)) continue;
+            const micro = (((r.id ^ (ri * 17)) * 2654435761) >>> 0) % 11 * 0.0045;
             for (const seg of clipPolylineToBounds(r.pts, 247250, 249000, 361900, 363350)) {
-                addBngRoadRibbon(wb, gis, seg, Math.min(6.4, Math.max(3.8, r.width)), MAT.cobbleRoad, MAT.welshStone, { bridgeMinAlt: 4.6, railStyle: 'stone', smoothCorners: false, stepM: 3.0, roadCode: 11, sidewalkW: 1.15 });
+                addBngRoadRibbon(wb, gis, seg, Math.min(6.4, Math.max(3.8, r.width)), MAT.cobbleRoad, MAT.welshStone, { bridgeMinAlt: 4.6, railStyle: 'stone', smoothCorners: false, stepM: 3.0, roadCode: 11, sidewalkW: 1.15, layerBiasM: micro });
             }
         }
     } else {
         // 2026 MODERN: Complete High-Fidelity Procedural UK Street Network (Asphalt, Tire Wear, Dashed Centerlines,
         // Double-Yellows, Raised Granite Curbs, Flagstone Sidewalks, Curved Stone Viaducts & Narrow-Gauge Rail!)
-        addBngRoadRibbon(wb, gis, pontYrAber, 3.8, MAT.asphaltRoad, MAT.ironDark, { bridgeMinAlt: 4.2, railStyle: 'steel', forceBridge: true, smoothCorners: false, roadCode: 10, sidewalkW: 0.75, layerBiasM: 0.04 });
+        // Every road receives a strict class tier + deterministic per-road millimeter offset so intersecting roads are NEVER coplanar!
+        addBngRoadRibbon(wb, gis, pontYrAber, 3.8, MAT.asphaltRoad, MAT.ironDark, { bridgeMinAlt: 4.2, railStyle: 'steel', forceBridge: true, smoothCorners: false, roadCode: 10, sidewalkW: 0.75, layerBiasM: 0.12 });
 
-        for (const r of gis.osmRoads) {
+        for (let ri = 0; ri < gis.osmRoads.length; ri++) {
+            const r = gis.osmRoads[ri]!;
             if (r.name === 'Pont yr Aber') continue;
             const hw = r.highway;
             // Render all true drivable streets, historic pedestrian streets, bridges & narrow-gauge railways inside the 2 km core
@@ -1891,30 +1901,34 @@ function buildEraRoads(gis: GisGpuResources, era: HistoricalEra): PropInstance {
             if (!isRail && !isMain && !isLocal && !isPed && !r.bridge) continue;
             if (!isRail && r.width < 2.2) continue;
 
+            // Deterministic per-road micro-offset (0..36 mm in 4 mm steps) within its highway tier eliminates same-class junction Z-fighting
+            const micro = ((((r.id ^ (ri * 31)) * 2654435761) >>> 0) % 10) * 0.004;
             const clipped = clipPolylineToBounds(r.pts, 247150, 249100, 361650, 363600);
-            for (const seg of clipped) {
+            for (let si = 0; si < clipped.length; si++) {
+                const seg = clipped[si]!;
+                const segMicro = micro + si * 0.002;
                 if (isRail) {
                     addBngRoadRibbon(wb, gis, seg, 2.6, MAT.blueSlateStack, MAT.ironDark, {
-                        bridgeMinAlt: 4.4, railStyle: 'steel', forceBridge: r.bridge, deckLift: 0.28,
-                        smoothCorners: false, stepM: 3.2, roadCode: 13, sidewalkW: 0, layerBiasM: 0.06,
+                        bridgeMinAlt: 4.4, railStyle: 'steel', forceBridge: r.bridge, deckLift: 0.30,
+                        smoothCorners: false, stepM: 3.2, roadCode: 13, sidewalkW: 0, layerBiasM: 0.15 + segMicro,
                     });
                 } else if (isPed) {
                     addBngRoadRibbon(wb, gis, seg, Math.min(5.2, Math.max(3.2, r.width)), MAT.cobbleRoad, MAT.welshStone, {
                         bridgeMinAlt: 4.4, railStyle: 'stone', forceBridge: r.bridge,
-                        smoothCorners: false, stepM: 3.2, roadCode: 11, sidewalkW: 0.85, layerBiasM: -0.02,
+                        smoothCorners: false, stepM: 3.2, roadCode: 11, sidewalkW: 0.85, layerBiasM: -0.045 + segMicro,
                     });
                 } else if (isMain) {
-                    const layerBiasM = hw === 'primary' ? 0.09 : hw === 'secondary' ? 0.06 : 0.03;
+                    const tierBase = hw === 'primary' ? 0.105 : hw === 'secondary' ? 0.065 : 0.025;
                     addBngRoadRibbon(wb, gis, seg, Math.min(8.6, Math.max(5.8, r.width)), MAT.asphaltRoad, MAT.welshStone, {
                         bridgeMinAlt: 4.8, railStyle: 'stone', forceBridge: r.bridge,
                         smoothCorners: false, stepM: r.bridge ? 2.2 : 3.2, roadCode: 10,
-                        sidewalkW: r.bridge ? 1.25 : 1.55, urbanMarkings: true, layerBiasM,
+                        sidewalkW: r.bridge ? 1.25 : 1.55, urbanMarkings: true, layerBiasM: tierBase + segMicro,
                     });
                 } else {
                     addBngRoadRibbon(wb, gis, seg, Math.min(6.0, Math.max(3.8, r.width)), MAT.asphaltRoad, MAT.welshStone, {
                         bridgeMinAlt: 4.5, railStyle: 'stone', forceBridge: r.bridge,
                         smoothCorners: false, stepM: r.bridge ? 2.2 : 3.6, roadCode: 10,
-                        sidewalkW: r.bridge ? 0.95 : 1.15, urbanMarkings: false, layerBiasM: -0.02,
+                        sidewalkW: r.bridge ? 0.95 : 1.15, urbanMarkings: false, layerBiasM: -0.015 + segMicro,
                     });
                 }
             }
