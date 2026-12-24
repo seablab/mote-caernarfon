@@ -45,10 +45,17 @@ A live, geographically surveyed **1:1 scale** digital archaeology & GIS temporal
 
 ## Quick Start
 
-### Option A — Standalone Viewer (No API key needed)
+### Option A — Standalone Viewer (No API Key or Git Needed)
 
 All pre-baked Caernarfon/Wales/Earth GIS elevation, open satellite imagery, and OSM + Overture Maps vector files are already included in `public/gis/caernarfon/`.
 
+**Fastest way on Windows (no Git or terminal commands needed):**
+1. Install [**Node.js 24 LTS**](https://nodejs.org/) (click through the standard installer with defaults).
+2. [**Download the ZIP**](https://github.com/seablab/mote-caernarfon/archive/refs/heads/main.zip) (or click the green **`<> Code`** button above → **Download ZIP**) and right-click → **Extract All**.
+3. Open the extracted folder and double-click **`Start-Caernarfon.bat`**.
+   - On first run it automatically installs packages, downloads the ~65 MB of free CC0 Poly Haven textures & 3D ships/trees, starts the viewer, and opens `http://localhost:5200/?height=720` in your browser (use desktop **Chrome 157+** or **Edge 157+**).
+
+**Command-line / Git (macOS, Linux, or Windows PowerShell):**
 ```bash
 git clone https://github.com/seablab/mote-caernarfon.git
 cd mote-caernarfon
