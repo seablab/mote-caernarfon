@@ -4,6 +4,7 @@ A live, geographically surveyed **1:1 scale** digital archaeology & GIS temporal
 
 > **Inspiration & Attribution:** I built this showcase independently, taking inspiration from Peter Seabrook's [Esri Innovation Program](https://storymaps.arcgis.com/collections/63785929b75b4c7aa854e2bdea771397) entry, [*The Temporal Twin: Driving Unity with GIS – A Proof of Concept*](https://storymaps.arcgis.com/stories/10405931cb234bd084fd76af5e2cde65) (University of Maryland MSGIS, 2026), which demonstrated driving a spatially accurate 3D game engine directly from ArcGIS layers across the Eryri / Dinorwig landscape.
 
+- **Quick Start (Download & Run):** [Jump straight to Quick Start](#quick-start)
 - **Web showcase & interactive era switcher:** [lab.seabrook.co/tornus/#caernarfon](https://lab.seabrook.co/tornus/#caernarfon)
 - **Tornus engine:** [github.com/seablab/tornus](https://github.com/seablab/tornus)
 - **Upstream engine:** [`3merillon/mote`](https://github.com/3merillon/mote) (Gaussian splats generated on the GPU straight from a planetary density field in WebGPU)
@@ -37,10 +38,10 @@ A live, geographically surveyed **1:1 scale** digital archaeology & GIS temporal
 
 ## Requirements
 
+- **Node.js 24+** — download the LTS installer from [nodejs.org](https://nodejs.org/) (matching upstream `mote`).
 - **Browser:** Desktop **Google Chrome 157+ or Microsoft Edge 157+** with a compatible WebGPU GPU (`subgroups`, `texture-formats-tier1`, `float32-filterable`, and `maxComputeWorkgroupStorageSize >= 25 KB`; Safari, Firefox, and phones cannot run it yet).
-- **No 64-bit atomics required:** Includes upstream `3merillon/mote` 32-bit atomic fallback (`#10`, `?atomics=32`), so **Apple M1 Macs and Intel/AMD GPUs without `atomic-vec2u-min-max`** now draw the same picture bit-for-bit alongside the Dec 22–23 performance pass and shadow stability fixes.
-- **No `shader-f16` required:** Includes upstream `3merillon/mote` merged hull blocks (`#5`), row-based separable refine, smoother terrain shadows & rock lighting, and 2-halves-per-word field storage (`#1`, no `shader-f16` feature needed).
-- **Node.js 24+** (matching upstream `mote`).
+
+**GPU compatibility notes (not extra requirements):** Neither `shader-f16` nor 64-bit atomics are required. Includes upstream `3merillon/mote` 32-bit atomic fallback (`#10`, `?atomics=32`) so **Apple M1 Macs and Intel/AMD GPUs without `atomic-vec2u-min-max`** draw the same picture bit-for-bit, alongside merged hull blocks (`#5`), row-based separable refine, smoother terrain shadows & rock lighting, and 2-halves-per-word field storage (`#1`).
 
 ---
 
@@ -62,8 +63,10 @@ git clone https://github.com/seablab/mote-caernarfon.git
 cd mote-caernarfon
 npm install
 npm run sync-assets   # downloads ~65 MB of CC0 Poly Haven PBR textures & glTF ships/flora
-npm run dev           # open http://localhost:5200/?height=720 in Chrome 157+
+npm run dev           # starts the local server on port 5200
 ```
+
+Then open **`http://localhost:5200/?height=720`** in desktop **Chrome 157+** or **Edge 157+** (`npm run dev` starts the local server in your terminal—it does not open a browser tab automatically, unlike `Start-Caernarfon.bat`).
 
 ### Option B — Live Voice / Text Editing & Dynamic `SPxF` GIS Datasets via Tornus
 
@@ -75,8 +78,9 @@ cd tornus
 npm install
 cp .env.example .env.local   # paste SUBQ_API_KEY from https://console.subq.ai
 npm run wrap -- ../mote-caernarfon --port 5174
-# Open http://localhost:5174/?height=720 in Chrome 157+
 ```
+
+Then open **`http://localhost:5174/?height=720`** in desktop **Chrome 157+** or **Edge 157+**.
 
 Inside the browser HUD:
 - Switch eras (`200 AD Roman`, `1315 AD Medieval`, `1890 Victorian`, `2026 Modern`) or jump directly to **`Walk: Castle`**, **`Walk: Segontium`**, **`Castle Air`**, **`Segontium Air`**, **`Snowdonia`**, or **`Menai / Wales`**.
