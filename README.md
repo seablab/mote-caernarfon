@@ -2,7 +2,7 @@
 
 A live, geographically surveyed **1:1 scale** digital archaeology & GIS temporal twin of **Caernarfon and Roman *Segontium* (North Wales, `EPSG:27700`)** built on top of [`@3merillon/mote`](https://github.com/3merillon/mote) (MIT License) and wrapped by [**Tornus**](https://github.com/seablab/tornus) with Runtime Dynamic **Staged Prefix Fusion (`SPxF`)**.
 
-> **Inspiration & Attribution:** I built this showcase independently, taking inspiration from Peter Seabrook's [UMD Esri Innovation Program award-winning project](https://geog.umd.edu/featured-content/msgis-student-peter-seabrook-nominated-esri-innovation-program-award), [*The Temporal Twin: Driving Unity with GIS – A Proof of Concept*](https://storymaps.arcgis.com/stories/10405931cb234bd084fd76af5e2cde65) (University of Maryland MSGIS, 2026), which demonstrated driving a spatially accurate 3D game engine directly from ArcGIS layers across the Eryri / Dinorwig landscape.
+> **Inspiration & Attribution:** I built this showcase independently, taking inspiration from Peter Seabrook's [Esri Innovation Program](https://storymaps.arcgis.com/collections/63785929b75b4c7aa854e2bdea771397) entry, [*The Temporal Twin: Driving Unity with GIS – A Proof of Concept*](https://storymaps.arcgis.com/stories/10405931cb234bd084fd76af5e2cde65) (University of Maryland MSGIS, 2026), which demonstrated driving a spatially accurate 3D game engine directly from ArcGIS layers across the Eryri / Dinorwig landscape.
 
 - **Web showcase & interactive era switcher:** [lab.seabrook.co/tornus/#caernarfon](https://lab.seabrook.co/tornus/#caernarfon)
 - **Tornus engine:** [github.com/seablab/tornus](https://github.com/seablab/tornus)
