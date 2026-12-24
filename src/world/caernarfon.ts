@@ -14,6 +14,7 @@ import {
     CAERNARFON_LANDMARKS,
     bngTangentBasis,
     bngToPlanetWorld,
+    formatOsGridRef,
 } from '../gis/bng.ts';
 import type { GisGpuResources, OsmPolyBuilding } from '../gis/terrainData.ts';
 import type { PropInstance, PropMeshData } from '../gpu/props.ts';
@@ -86,8 +87,8 @@ export const ERA_CONFIG: Readonly<Record<HistoricalEra, EraShaderWeights>> = {
         eraIndustrial: 0.45,
         eraOrtho: 1.0,
         defaultHours: 14.9,
-        label: '2026 · Modern (Satellite + OSM/MVT)',
-        subtitle: 'Whole-Planet Earth + 64 km Wales + 1 m LiDAR DSM + 2,672 surveyed buildings with facade PBR & pitched roofs',
+        label: '2026 · Modern (Sentinel-2 + OSM/Overture)',
+        subtitle: 'Whole-Planet Earth + 64 km Wales DEM + 1 m LiDAR DTM + 2,789 OSM & Overture Maps buildings',
     },
 };
 
@@ -115,8 +116,8 @@ export const CAERNARFON_BOOKMARKS: readonly CameraBookmark[] = [
         label: 'Segontium Gate (Ground Walk)',
         shortLabel: 'Walk: Segontium',
         walking: true,
-        eyeBng: [248418, 362312, 2.2],
-        lookBng: [248505, 362388, 5.5],
+        eyeBng: [248459, 362335, 2.2],
+        lookBng: [248521, 362398, 5.5],
     },
     {
         id: 'walk_seiont',
@@ -160,9 +161,12 @@ export interface ProvenanceLabel {
     readonly id: string;
     readonly title: string;
     readonly bng: string;
+    readonly elevM: number;
     readonly detail: string;
     readonly position: Vec3;
     readonly accent: string;
+    readonly minDistM?: number;
+    readonly maxDistM?: number;
 }
 
 /** Surveyed interior boundary of Muriau Tref Caernarfon (from OSM citywalls circuit). */
@@ -1950,40 +1954,63 @@ function buildEraRoads(gis: GisGpuResources, era: HistoricalEra): PropInstance {
 // 9. Provenance Labels (Snapped to Exact Surveyed BNG Landmarks!)
 // ---------------------------------------------------------------------------
 export function getCaernarfonLabels(gis: GisGpuResources, era: HistoricalEra): ProvenanceLabel[] {
-    const at = (e: number, n: number, liftM: number): Vec3 => bngToPlanetWorld(e, n, gis.sampleElevation(e, n) + liftM);
+    const pin = (
+        id: string,
+        title: string,
+        e: number,
+        n: number,
+        liftM: number,
+        detail: string,
+        accent: string,
+        opts?: { minDistM?: number; maxDistM?: number; elevOverrideM?: number },
+    ): ProvenanceLabel => {
+        const groundM = gis.sampleElevation(e, n);
+        return {
+            id,
+            title,
+            bng: formatOsGridRef(e, n),
+            elevM: opts?.elevOverrideM ?? Math.max(0, Math.round(groundM)),
+            detail,
+            position: bngToPlanetWorld(e, n, groundM + liftM),
+            accent,
+            minDistM: opts?.minDistM,
+            maxDistM: opts?.maxDistM,
+        };
+    };
 
     if (era === 'roman_200ad') {
         return [
-            { id: 'lbl-segontium', title: 'Segontium Auxiliary Fort', bng: 'SH 4852 6240', detail: '200 AD · Cohors I Sunicorum · 164×138 m surveyed fort', position: at(248521, 362398, 20), accent: '#f6ad55' },
-            { id: 'lbl-vicus', title: 'Roman Vicus & Bath Terrace', bng: 'SH 4844 6260', detail: 'Civilian strip-houses lining NW gate road', position: at(248410, 362520, 13), accent: '#f6ad55' },
-            { id: 'lbl-seiont-bridge', title: 'Sarn Helen Timber Crossing', bng: 'SH 4796 6245', detail: 'Roman timber trestle bridge over River Seiont', position: at(247952, 362465, 13), accent: '#63b3ed' },
-            { id: 'lbl-headland', title: 'Undeveloped Seiont Headland', bng: 'SH 4779 6267', detail: 'Wooded bedrock promontory (1,083 yrs before Castle)', position: at(247789, 362666, 16), accent: '#68d391' },
+            pin('lbl-segontium', 'Segontium Auxiliary Fort', 248521, 362398, 20, 'c. 200 AD · Cohors I Sunicorum · 164×138 m stone fort', '#f6ad55'),
+            pin('lbl-vicus', 'Roman Vicus (NW Extramural)', 248410, 362520, 13, 'Civilian timber strip-houses outside NW fort gate', '#f6ad55'),
+            pin('lbl-seiont-bridge', 'Sarn Helen Timber Crossing', 247952, 362465, 13, 'Roman timber trestle bridge across River Seiont', '#63b3ed'),
+            pin('lbl-headland', 'Pre-Castle Seiont Promontory', 247789, 362666, 16, 'Wooded coastal headland prior to 1283 fortress', '#68d391'),
         ];
     }
 
     if (era === 'medieval_1315ad') {
         return [
-            { id: 'lbl-castle', title: 'Caernarfon Castle', bng: 'SH 4779 6267', detail: '1315 AD · Surveyed 9-tower Edwardian fortress (1:1 scale)', position: at(247789, 362666, 30), accent: '#90cdf4' },
-            { id: 'lbl-walled-town', title: 'Edwardian Walled Borough', bng: 'SH 4780 6282', detail: 'Surveyed Muriau Tref walls & planned burgage grid', position: at(247805, 362855, 22), accent: '#90cdf4' },
-            { id: 'lbl-segontium-robbed', title: 'Segontium (Robbed Ruins)', bng: 'SH 4852 6240', detail: 'Dressed Roman stone quarried for Castle 1283–1330', position: at(248521, 362398, 15), accent: '#fbd38d' },
-            { id: 'lbl-medieval-bridge', title: 'Medieval Stone Arch Bridge', bng: 'SH 4796 6245', detail: 'Multi-arch royal masonry crossing over Seiont', position: at(247965, 362445, 15), accent: '#63b3ed' },
+            pin('lbl-castle', 'Caernarfon Castle', 247789, 362666, 30, '1315 AD · Royal Edwardian curtain-wall fortress', '#90cdf4'),
+            pin('lbl-walled-town', 'Edwardian Walled Borough', 247805, 362825, 22, 'Muriau Tref circuit walls & planned burgage grid', '#90cdf4'),
+            pin('lbl-segontium-robbed', 'Segontium (Quarried Ruins)', 248521, 362398, 15, 'Roman ashlar stone reused in Castle construction', '#fbd38d'),
+            pin('lbl-medieval-bridge', 'Medieval Seiont Stone Bridge', 247965, 362445, 15, 'Multi-arch masonry crossing on the south road', '#63b3ed'),
         ];
     }
 
     if (era === 'victorian_1890') {
         return [
-            { id: 'lbl-castle-vic', title: 'Caernarfon Castle', bng: 'SH 4779 6267', detail: 'Overlooking bustling Victorian slate harbour', position: at(247789, 362666, 30), accent: '#f6ad55' },
-            { id: 'lbl-slate-quay', title: 'Slate Quay (Cei Llechi)', bng: 'SH 4780 6261', detail: 'North-bank Dinorwig slate docks, cranes & steam rail', position: at(247835, 362598, 17), accent: '#fc8181' },
-            { id: 'lbl-aber-bridge', title: 'Pont yr Aber Swing Bridge', bng: 'SH 4766 6263', detail: 'Seiont mouth crossing linking Quay to Coed Helen', position: at(247658, 362632, 13), accent: '#63b3ed' },
-            { id: 'lbl-victoria-dock', title: 'Victoria Dock (1870)', bng: 'SH 4778 6305', detail: 'North slate export basin on Menai Strait', position: at(247780, 363050, 18), accent: '#90cdf4' },
+            pin('lbl-castle-vic', 'Caernarfon Castle', 247789, 362666, 30, 'Medieval fortress above the Victorian slate port', '#f6ad55'),
+            pin('lbl-slate-quay', 'Slate Quay (Cei Llechi)', 247800, 362605, 17, 'North-bank Dinorwig slate wharves, cranes & rail', '#fc8181'),
+            pin('lbl-aber-bridge', 'Pont yr Aber Swing Bridge', 247658, 362632, 13, 'Tidal Seiont mouth crossing to Coed Helen', '#63b3ed'),
+            pin('lbl-victoria-dock', 'Victoria Dock (est. 1870)', 247780, 363050, 18, 'Tidal Menai Strait basin built for slate export', '#90cdf4'),
         ];
     }
 
     return [
-        { id: 'lbl-castle-modern', title: 'Caernarfon Castle (UNESCO)', bng: 'SH 4779 6267', detail: 'Surveyed fortress + 2,789 OSM & Overture Maps buildings', position: at(247789, 362666, 30), accent: '#a3bffa' },
-        { id: 'lbl-victoria-modern', title: 'Victoria Dock Marina', bng: 'SH 4778 6305', detail: 'Whole-Planet Earth + 64 km Wales + 1 m LiDAR DSM', position: at(247785, 363055, 18), accent: '#63b3ed' },
-        { id: 'lbl-segontium-park', title: 'Segontium Archaeological Park', bng: 'SH 4852 6240', detail: 'Excavated Roman fort ringed by complete terraced streets', position: at(248521, 362398, 16), accent: '#fbd38d' },
-        { id: 'lbl-snowdon', title: 'Yr Wyddfa / Dinorwig Corridor →', bng: 'SH 6098 5437', detail: '64 km North Wales DEM & satellite to 1,085 m ODN', position: at(249150, 361860, 36), accent: '#68d391' },
+        pin('lbl-castle-modern', 'Caernarfon Castle (UNESCO)', 247789, 362666, 30, '13th-century Edwardian fortress & World Heritage Site', '#a3bffa'),
+        pin('lbl-victoria-modern', 'Victoria Dock Marina', 247780, 363050, 18, 'Former 1870 slate basin, now tidal yacht harbour', '#63b3ed'),
+        pin('lbl-aber-modern', 'Cei Llechi & Pont yr Aber', 247658, 362632, 13, 'Restored Slate Quay heritage quarter & swing bridge', '#90cdf4'),
+        pin('lbl-segontium-park', 'Segontium Roman Fort Site', 248521, 362398, 16, 'Consolidated auxiliary fort foundations (Cadw)', '#fbd38d'),
+        pin('lbl-yr-wyddfa', 'Yr Wyddfa (Snowdon Summit)', 260980, 354370, 45, 'Highest peak in Wales · Eryri massif (15 km SE)', '#68d391', { minDistM: 250, maxDistM: 30000, elevOverrideM: 1085 }),
     ];
 }
 

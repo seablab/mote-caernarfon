@@ -55,7 +55,7 @@ export const DEMO_PROMPTS: readonly DemoPromptCard[] = [
         title: '4. Stream Dropped ArcGIS GeoJSON Live',
         banks: 'Live Dropped Bank (/api/tornus/datasets/)',
         eraHint: 'roman_200ad',
-        prompt: 'Fetch the newly dropped segontium-mithraeum-and-watchtowers.geojson from /api/tornus/datasets/ at runtime in src/world/spawns.ts, project every EPSG:27700 feature with bngToPlanetWorld + ctx.gis.sampleElevation, and spawn Roman stone signal watchtowers and glowing findspot beacons at each surveyed coordinate.',
+        prompt: 'Fetch the newly dropped segontium-mithraeum-and-watchtowers.geojson from /api/tornus/datasets/ at runtime in src/world/spawns.ts, reproject each RFC 7946 WGS84 [lon, lat] feature into EPSG:27700 via wgs84ToBng + bngToPlanetWorld + ctx.gis.sampleElevation, and spawn Roman stone signal watchtowers and glowing findspot beacons at each surveyed coordinate.',
     },
     {
         id: 'slate-export-schooner',
@@ -288,7 +288,7 @@ export class TemporalTwinUi {
                     backdrop-filter: blur(8px);
                     -webkit-backdrop-filter: blur(8px);
                     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
-                    max-width: 196px;
+                    max-width: 216px;
                     transition: opacity 0.15s;
                 }
                 .tt-marker-title {
@@ -587,14 +587,16 @@ export class TemporalTwinUi {
             }
             node.style.borderLeftColor = lbl.accent;
             (node.children[0] as HTMLElement).textContent = lbl.title;
-            (node.children[1] as HTMLElement).textContent = `EPSG:27700 · ${lbl.bng}`;
+            (node.children[1] as HTMLElement).textContent = `BNG ${lbl.bng} · ${lbl.elevM.toLocaleString('en-GB')} m ODN`;
             (node.children[2] as HTMLElement).textContent = lbl.detail;
 
             const rx = lbl.position[0] - view.eye[0];
             const ry = lbl.position[1] - view.eye[1];
             const rz = lbl.position[2] - view.eye[2];
             const z = rx * view.ahead[0] + ry * view.ahead[1] + rz * view.ahead[2];
-            if (z < 8 || z > 6500) {
+            const minZ = lbl.minDistM ?? 8;
+            const maxZ = lbl.maxDistM ?? 6500;
+            if (z < minZ || z > maxZ) {
                 node.style.display = 'none';
                 continue;
             }
@@ -612,8 +614,8 @@ export class TemporalTwinUi {
         projected.sort((a, b) => a.z - b.z);
         const placedBoxes: Array<{ x0: number; y0: number; x1: number; y1: number }> = [];
         for (const item of projected) {
-            const boxW = 204;
-            const boxH = 52;
+            const boxW = 224;
+            const boxH = 54;
             let sy = item.sy;
             for (let attempt = 0; attempt < 4; attempt++) {
                 const x0 = item.sx - boxW * 0.5;
@@ -628,11 +630,12 @@ export class TemporalTwinUi {
                 item.node.style.display = 'none';
                 continue;
             }
+            const maxZ = item.lbl.maxDistM ?? 6500;
             placedBoxes.push({ x0: item.sx - boxW * 0.5, y0: sy - boxH, x1: item.sx + boxW * 0.5, y1: sy });
             item.node.style.display = 'block';
             item.node.style.left = `${item.sx.toFixed(1)}px`;
             item.node.style.top = `${sy.toFixed(1)}px`;
-            item.node.style.opacity = item.z > 3200 ? '0.72' : '0.95';
+            item.node.style.opacity = item.z > maxZ * 0.6 ? '0.76' : '0.95';
         }
     }
 

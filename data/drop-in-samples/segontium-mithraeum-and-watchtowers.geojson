@@ -1,17 +1,11 @@
 {
   "type": "FeatureCollection",
-  "name": "segontium_mithraeum_and_watchtowers_bng",
-  "crs": {
-    "type": "name",
-    "properties": {
-      "name": "urn:ogc:def:crs:EPSG::27700"
-    }
-  },
+  "name": "segontium_mithraeum_and_watchtowers",
   "metadata": {
-    "source": "ArcGIS Pro Feature-to-JSON Export — Segontium Archaeological Survey & Coastal Signal Chain (Boon 1959; Casey & Davies 1993)",
-    "crs": "EPSG:27700 (OSGB 1936 / British National Grid)",
+    "source": "Segontium Archaeological Survey & Coastal Signal Chain (Boon 1959; Casey & Davies 1993)",
+    "crs": "RFC 7946 WGS84 (EPSG:4326) geometry with surveyed OSGB36 / British National Grid (EPSG:27700) properties",
     "era": "roman_200ad",
-    "usage": "Drop this file into Tornus SPxF HUD dropper, then ask Tornus to stream it via /api/tornus/datasets/ and spawn the Mithraeum sanctuary, Hen Waliau storehouse, and Roman signal watchtower chain with golden viewshed sightlines!"
+    "usage": "Drop this file into Tornus SPxF HUD dropper, then ask Tornus to stream it via /api/tornus/datasets/, reproject [lon, lat] via wgs84ToBng, and spawn the Mithraeum sanctuary, Hen Waliau storehouse, and Roman signal watchtower chain with golden viewshed sightlines!"
   },
   "features": [
     {
@@ -21,13 +15,15 @@
         "name": "Segontium Mithraeum Sanctuary (Boon 1959)",
         "category": "temple",
         "bngRef": "SH 4844 6260",
+        "bngEasting": 248440,
+        "bngNorthing": 362600,
         "dimensionsM": { "length": 14.6, "width": 6.5, "height": 4.4 },
         "orientationRad": 0.62,
         "notes": "Severan stone-and-timber Mithraic temple on marshy Cadnant terrace; sunken nave, twin dining podia, three sandstone altars to Mithras, warm torch braziers."
       },
       "geometry": {
         "type": "Point",
-        "coordinates": [248440, 362600]
+        "coordinates": [-4.267202, 53.138936]
       }
     },
     {
@@ -37,13 +33,15 @@
         "name": "Hen Waliau Roman Riverside Supply Compound",
         "category": "fortification",
         "bngRef": "SH 4815 6235",
+        "bngEasting": 248150,
+        "bngNorthing": 362350,
         "dimensionsM": { "length": 54.0, "width": 38.0, "height": 4.2 },
         "orientationRad": -0.35,
         "notes": "Mortared rubble walled storehouse overlooking the River Seiont tidal channel guarding seaborne grain deliveries."
       },
       "geometry": {
         "type": "Point",
-        "coordinates": [248150, 362350]
+        "coordinates": [-4.271415, 53.136608]
       }
     },
     {
@@ -53,13 +51,15 @@
         "name": "Roman Signal Watchtower — Menai Headland",
         "category": "watchtower",
         "bngRef": "SH 4778 6265",
+        "bngEasting": 247780,
+        "bngNorthing": 362650,
         "heightM": 11.5,
         "signalTarget": "segontium_fort_nw_corner",
         "notes": "Timber-and-stone coastal beacon tower overlooking the Menai Strait shipping channel before medieval Caernarfon Castle existed."
       },
       "geometry": {
         "type": "Point",
-        "coordinates": [247780, 362650]
+        "coordinates": [-4.277084, 53.139197]
       }
     },
     {
@@ -68,14 +68,16 @@
         "id": "watchtower_seiont_ridge",
         "name": "Roman Signal Watchtower — South Seiont Ridge",
         "category": "watchtower",
-        "bngRef": "SH 4828 362110",
+        "bngRef": "SH 4828 6211",
+        "bngEasting": 248280,
+        "bngNorthing": 362110,
         "heightM": 10.5,
         "signalTarget": "segontium_fort_sw_corner",
         "notes": "Hilltop signal post relaying sightings from the southern Foryd Bay & Clynnog approach across the Seiont gorge."
       },
       "geometry": {
         "type": "Point",
-        "coordinates": [248280, 362110]
+        "coordinates": [-4.26936, 53.134489]
       }
     },
     {
@@ -85,13 +87,15 @@
         "name": "Roman Signal Watchtower — Llanbeblig East Spur",
         "category": "watchtower",
         "bngRef": "SH 4895 6238",
+        "bngEasting": 248950,
+        "bngNorthing": 362380,
         "heightM": 11.0,
         "signalTarget": "segontium_fort_ne_corner",
         "notes": "Eastern relay tower monitoring the Sarn Helen mountain corridor toward Dinorwig and Snowdonia."
       },
       "geometry": {
         "type": "Point",
-        "coordinates": [248950, 362380]
+        "coordinates": [-4.25948, 53.137105]
       }
     },
     {
@@ -105,9 +109,9 @@
       "geometry": {
         "type": "LineString",
         "coordinates": [
-          [247780, 362650],
-          [248520, 362410],
-          [248950, 362380]
+          [-4.277084, 53.139197],
+          [-4.265917, 53.137252],
+          [-4.25948, 53.137105]
         ]
       }
     }
