@@ -1,6 +1,6 @@
 /**
  * WHY: the sky and the haze. Three small tables are worked out once; the haze between the eye and the ground is
- * worked out in every frame, for 160 x 90 rays. See src/shaders/air.wgsl.
+ * worked out in every frame, for 160 x 90 rays, and so is the open sky, for a table of directions. See src/shaders/air.wgsl.
  */
 import type { Gpu } from './device.ts';
 import { bind, computeProgram } from './programs.ts';
@@ -8,8 +8,9 @@ import { bind, computeProgram } from './programs.ts';
 const SEA = 6371, AIR = 100;        // kilometres, as in air.wgsl
 const PEAK = 15;                    // no mountain is higher
 const HAZE = [160, 90, 32] as const;
+const SKY = [128, 256] as const;    // as in sky.wgsl
 
-interface Programs { through: GPUComputePipeline; again: GPUComputePipeline; whole: GPUComputePipeline; haze: GPUComputePipeline }
+interface Programs { through: GPUComputePipeline; again: GPUComputePipeline; whole: GPUComputePipeline; haze: GPUComputePipeline; sky: GPUComputePipeline }
 
 /** How far the air matters, in kilometres from an eye this high: to the last mountain behind the horizon. */
 export function hazeRange(high: number): [number, number] {
@@ -36,11 +37,13 @@ export function exposureFor(sine: number, high: number): number {
 export class Air {
     /** What shade.wgsl binds, in its order. */
     readonly looks: GPUTextureView[];
+    /** The open sky from here, which it binds last. */
+    readonly sky: GPUTextureView;
     private readonly gpu: Gpu;
     private readonly smooth: GPUSampler;
     private readonly textures: GPUTexture[];
     private programs: Programs | null = null;
-    private groups: { through: GPUBindGroup; again: GPUBindGroup; whole: GPUBindGroup; haze: GPUBindGroup } | null = null;
+    private groups: { through: GPUBindGroup; again: GPUBindGroup; whole: GPUBindGroup; haze: GPUBindGroup; sky: GPUBindGroup } | null = null;
     private dust = NaN;
 
     constructor(gpu: Gpu) {
@@ -51,22 +54,25 @@ export class Air {
         const added = table('haze', [...HAZE], '3d'), left = table('left by haze', [...HAZE], '3d');
         this.textures = [through, many, whole, added, left];
         this.looks = this.textures.map((t) => t.createView(t === whole ? { dimension: '2d-array' } : {}));
+        this.sky = table('sky from here', [...SKY, 3]).createView({ dimension: '2d-array' });
         this.smooth = gpu.device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
     }
 
     async load(frame: GPUBuffer): Promise<void> {
         const { gpu, smooth } = this;
-        const [through, again, whole, haze] = await Promise.all([
+        const [through, again, whole, haze, sky] = await Promise.all([
             computeProgram(gpu, 'air-tables', { entry: 'pass_through' }), computeProgram(gpu, 'air-tables', { entry: 'scatter_again' }),
             computeProgram(gpu, 'air-tables', { entry: 'whole_sky' }), computeProgram(gpu, 'haze'),
+            computeProgram(gpu, 'haze', { entry: 'sky_from_here' }),
         ]);
         const [t, m, w, a, l] = this.looks as [GPUTextureView, GPUTextureView, GPUTextureView, GPUTextureView, GPUTextureView];
-        this.programs = { through, again, whole, haze };
+        this.programs = { through, again, whole, haze, sky };
         this.groups = {
             through: bind(gpu, through, frame, null, null, null, t),
             again: bind(gpu, again, frame, t, null, smooth, m),
             whole: bind(gpu, whole, frame, t, m, smooth, null, w),
             haze: bind(gpu, haze, frame, t, m, smooth, a, l),
+            sky: bind(gpu, sky, frame, t, m, smooth, null, null, this.sky),
         };
     }
 
@@ -87,6 +93,7 @@ export class Air {
             this.dust = dust;
         }
         run(p.haze, g.haze, Math.ceil(HAZE[0] / 8), Math.ceil(HAZE[1] / 8));
+        run(p.sky, g.sky, SKY[0] / 8, SKY[1] / 8);
         pass.end();
     }
 }

@@ -1,5 +1,5 @@
 /**
- * WHY: the first thing a visitor sees. A start takes seconds: the card is asked, seventy-one shader modules and
+ * WHY: the first thing a visitor sees. A start takes seconds: the card is asked, over ninety shader modules and
  * programs are compiled, and the first ground is made. So the page says which of those is happening and how far it
  * has come, instead of staying black. When mote cannot run, the page about it (index.html) says why in plain words.
  */
@@ -15,7 +15,7 @@ const SAID: Readonly<Record<Step, string>> = {
     card: 'Checking the graphics card', shaders: 'Compiling shaders', ground: 'Building the first ground',
 };
 /** Shader modules and programs a start on the ground asks for (`compiling`), counted once. It only paces the bar. */
-const PROGRAMS = 75;
+const PROGRAMS = 104;
 
 export class Loading {
     private readonly root = byId('loading');

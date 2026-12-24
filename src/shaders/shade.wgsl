@@ -1,4 +1,4 @@
-//! uses light chart sun dome air sky
+//! uses light chart sun asked dome air sky
 // WHY: closes gaps, then turns the winning splat of each pixel into light. One look-up a pixel: the
 // material was worked out when the splat was made, so this costs the same whatever the world is made of.
 
@@ -28,12 +28,14 @@ struct Meter { gaps : atomic<u32>, open : atomic<u32> }
 @group(0) @binding(21) var whole : texture_2d_array<f32>;       // the light of the whole sky: air-tables.wgsl
 @group(0) @binding(22) var added : texture_3d<f32>;             // haze.wgsl
 @group(0) @binding(23) var left_ : texture_3d<f32>;
-@group(0) @binding(24) var gis_mask : texture_2d<f32>;          // real-world Caernarfon GIS land-cover (R=water, G=woodland, B=slate/rock, A=urban)
-@group(0) @binding(25) var pbr_albedo : texture_2d_array<f32>;  // real photographed CC0 PBR diffuse maps (sRGB -> linear)
-@group(0) @binding(26) var pbr_normal : texture_2d_array<f32>;  // real photographed CC0 PBR OpenGL normal maps
-@group(0) @binding(27) var pbr_arm : texture_2d_array<f32>;     // real photographed CC0 PBR ARM (R=AO, G=Roughness, B=Height)
-@group(0) @binding(28) var pbr_sampler : sampler;
-@group(0) @binding(29) var ortho_tex : texture_2d_array<f32>;   // 3-layer open satellite (0=NASA Blue Marble Earth, 1=64km Sentinel-2 Regional, 2=2km Sentinel-2 Core)
+@group(0) @binding(24) var sun_rows : texture_2d<u32>;          // SunRow of each chart of the sun, then of those before them
+@group(0) @binding(25) var skies : texture_2d_array<f32>;       // the open sky from here: haze.wgsl
+@group(0) @binding(26) var gis_mask : texture_2d<f32>;          // real-world Caernarfon GIS land-cover (R=water, G=woodland, B=slate/rock, A=urban)
+@group(0) @binding(27) var pbr_albedo : texture_2d_array<f32>;  // real photographed CC0 PBR diffuse maps (sRGB -> linear)
+@group(0) @binding(28) var pbr_normal : texture_2d_array<f32>;  // real photographed CC0 PBR OpenGL normal maps
+@group(0) @binding(29) var pbr_arm : texture_2d_array<f32>;     // real photographed CC0 PBR ARM (R=AO, G=Roughness, B=Height)
+@group(0) @binding(30) var pbr_sampler : sampler;
+@group(0) @binding(31) var ortho_tex : texture_2d_array<f32>;   // 3-layer open satellite (0=NASA Blue Marble Earth, 1=64km Sentinel-2 Regional, 2=2km Sentinel-2 Core)
 
 // Lightweight 2D procedural FBM for rolling North Wales Atlantic cumulus clouds & soft cloud shadows
 fn cloud_hash2(p: vec2f) -> f32 {
@@ -147,162 +149,37 @@ fn settle(p: vec2i) -> vec2u {
 
 const NIGHT = vec3f(0.0013, 0.0019, 0.0034);        // it is never quite dark
 
-// Light on a place in the open air. `rel` is seen from the eye, metres.
-fn in_the_open(rel: vec3f, colour: vec3f, n: vec3f, rough: f32, view: vec3f, cell: f32, ao: f32) -> vec3f {
-    let from_middle = rel - F.middle;
-    let up = normalize(from_middle);
-    let high = max(0.0, length(from_middle) * 0.001 - SEA);
-    let sun_mu = dot(F.sun, up);
-    var sun = SUN_POWER * sun_through(high, sun_mu);
-    let open = sun;
-    if (dot(n, F.sun) > 0.0 && sun.x > 0.0 && (F.flags & NO_SHADOWS) == 0u) { sun *= sun_free(rel, n, cell, 12u); }
-    // Subtle drifting Welsh cumulus cloud shadows across Snowdonia & Menai valley
-    if (F.dem_mode > 0.5) {
-        let dem_from_eye = from_eye(F, F.dem_origin_at) + F.dem_origin_rest;
-        let rel_dem = rel - dem_from_eye;
-        let ce = dot(rel_dem, F.dem_east);
-        let cn = dot(rel_dem, F.dem_north);
-        let c_dens = cloud_fbm(vec2f(ce, cn) * 0.00028 + vec2f(F.time * 0.003, -F.time * 0.0015));
-        let c_shadow = 1.0 - smoothstep(0.56, 0.80, c_dens) * 0.32;
-        sun *= c_shadow;
-    }
+struct SurfaceLook { colour : vec3f, normal : vec3f, rough : f32, ao : f32, ocean_spec : vec3f }
 
-    let at = inset(vec2f((sun_mu + 0.3) / 1.3, sqrt(clamp(high / AIR, 0.0, 1.0))), vec2f(128.0, 16.0));
-    let base = textureSampleLevel(whole, level_, at, 0, 0.0).rgb + NIGHT;
-    let rise = textureSampleLevel(whole, level_, at, 1, 0.0).rgb;
-    let side = textureSampleLevel(whole, level_, at, 2, 0.0).rgb;
-    let sunward = normalize(F.sun - up * sun_mu + up * 1e-5);
-    let sky = sky_on(rel, n, sunward, base, rise, side);
-    // What the ground around throws back, from where the sun falls on it and from under the sky. Its colour is not
-    // known here: half as this place, half as ground is on the whole. Obstacles whose shaded backs face this place
-    // have already been left out of `sky.bounce`, and shaded obstacles reflect the local sky dome rather than the
-    // sunset horizon hidden behind the hill, so they never glow warmer than the sky they block. Of that light little comes
-    // back (0.45 of it, and from ground no paler than 0.45), so that shade deepens towards the rock that casts it.
-    let tint = mix(colour, vec3f(0.27, 0.24, 0.20), 0.5) * F.bounce;
-    let local_sky = mix(max(base + rise * 0.6, NIGHT), sky.light / max(sky.share * PI, 1e-3), smoothstep(0.02, 0.18, sky.share));
-    let ground = tint * open * sky.bounce + min(tint, vec3f(0.45)) * local_sky * (PI * 0.45 * sky.ambient);
-    let around = ((sky.light + ground) / PI) * ao;
-
-    let m = reflect(view, n);
-    let mirrored = max(base + rise * max(dot(m, up), 0.0) + side * dot(m, sunward), vec3f(0.0)) * sky.share * ao;
-    let light = lit_by(colour, n, rough, view, sun, around, mirrored);
-
-    // The air between. From far out all of it lies in a thin layer before the ground, too thin for the solid picture:
-    // its steps showed as rings.
-    let away = length(rel) * 0.001;
-    if (F.high > 40.0) {
-        let up_here = normalize(-F.middle);
-        let mu = dot(view, up_here);
-        let air = in_air(F.high, mu);
-        let r = air_along(F.high, mu, dot(F.sun, up_here), dot(view, F.sun), air.x, max(away, air.x), 12u, NO_GLOW, -1);
-        return light * r.left + r.light;
-    }
-    let s = sqrt(clamp((away - F.haze_near) / (F.haze_far - F.haze_near), 0.0, 1.0)) * 32.0;
-    let z = dot(rel, F.ahead);
-    let uv = (axis_of(F) + vec2f(dot(rel, F.right), -dot(rel, F.up)) * F.focal / max(z, F.near)) / vec2f(F.width, F.height);
-    let w = vec3f(uv, (max(s, 1.0) - 0.5) / 32.0);
-    let first = min(s, 1.0);
-    return light * mix(vec3f(1.0), textureSampleLevel(left_, level_, w, 0.0).rgb, first) + textureSampleLevel(added, level_, w, 0.0).rgb * first;
-}
-
-fn open_sky(view: vec3f) -> vec3f {
-    if ((F.flags & MAGENTA_SKY) != 0u) { return vec3f(2.0, 0.0, 2.0); }
-    let up = normalize(-F.middle);
-    let mu = dot(view, up);
-    let nu = dot(view, F.sun);
-    let air = in_air(F.high, mu);
-    var r = NO_GLOW;
-    if (air.y > air.x) { r = air_along(F.high, mu, dot(F.sun, up), nu, air.x, air.y, 20u, r, select(0, 1, air.x == 0.0)); }
-    // The sun's disc, a little darker towards its edge.
-    let off = length(view - F.sun) / SUN_WIDTH;
-    if (to_sea(F.high, mu) < 0.0) {
-        if (off < 1.0) { r.light += r.left * SUN_POWER * 14.0 * (0.4 + 0.6 * sqrt(1.0 - off * off)); }
-        // And the glare it makes in any eye.
-        r.light += r.left * SUN_POWER * (0.5 * exp(-0.45 * max(off - 1.0, 0.0)) + 0.03 * exp(-0.06 * off));
-    }
-    var sky_col = r.light + NIGHT * r.left;
-    // Layered Atlantic North Wales cumulus clouds floating at 3.8 km above Eryri & the Menai Strait
-    if (F.dem_mode > 0.5 && mu > 0.025 && F.high < 12.0) {
-        let t_cloud = 3.8 / max(mu, 0.04);
-        let hit_dir = view * t_cloud;
-        let ce = dot(hit_dir, F.dem_east);
-        let cn = dot(hit_dir, F.dem_north);
-        let drift = vec2f(F.time * 0.012, -F.time * 0.006);
-        let p_c = vec2f(ce, cn) * 0.14 + drift;
-        let base_c = cloud_fbm(p_c);
-        let detail_c = cloud_fbm(p_c * 2.4 + vec2f(base_c * 1.4, -base_c * 1.1));
-        let cov = smoothstep(0.47, 0.78, base_c * 0.68 + detail_c * 0.36);
-        // Sunlit warm cloud rims + soft cool slate undersides
-        let sun_step = cloud_fbm(p_c + vec2f(dot(F.sun, F.dem_east), dot(F.sun, F.dem_north)) * 0.32);
-        let lit_top = clamp(0.45 + (base_c - sun_step) * 2.2 + max(nu, 0.0) * 0.35, 0.20, 1.15);
-        let sun_tint = SUN_POWER * sun_through(3.8, max(dot(F.sun, up), 0.06)) * 0.14;
-        let silver = vec3f(1.02, 0.98, 0.92) * sun_tint * lit_top;
-        let shade_c = mix(sky_col * 0.85, vec3f(0.18, 0.22, 0.29) * max(sun_tint.x, 0.15), 0.55);
-        let cloud_rgb = mix(shade_c, silver + shade_c * 0.45, smoothstep(0.25, 0.95, lit_top));
-        let horizon_fade = smoothstep(0.025, 0.20, mu);
-        sky_col = mix(sky_col, cloud_rgb, cov * horizon_fade * 0.78);
-    }
-    return sky_col;
-}
-
-@compute @workgroup_size(8, 8)
-fn main(@builtin(global_invocation_id) id: vec3u) {
-    if (id.x >= u32(F.width) || id.y >= u32(F.height)) { return; }
-    let at = vec2f(id.xy) + 0.5;
-    let view = normalize(ray_of(at));
-    let hit = settle(vec2i(id.xy));
-    if (hit.y == 0u) {
-        var light = vec3f(0.0);
-        if ((F.flags & PLAIN_LIGHT) != 0u) { light = sky(view); } else { light = open_sky(view); }
-        textureStore(picture, id.xy, vec4f(light, 0.0));
-        textureStore(offsets, id.xy, vec4u(0u));
-        return;
-    }
-    let words = look[hit.x];
-    let index = owners[hit.x / CHUNK];
-    let slide = bitcast<f32>(drawing.list[index].y);
-    // One pixel in sixteen says what it shows. A brick is some twenty pixels wide.
-    if (((id.x + 4u * id.y) & 15u) == (F.turn & 15u)) { atomicStore(&sight[index], F.clock); }
-    var colour = unpack_colour(words.y);
-    let own = unpack_normal(words.x);
-    var n = own;
-    if (slide < 1.0) {
-        let old = place[elder_from(F) + hit.x];
-        n = normalize(mix(elder_normal(old, own), own, slide));
-        colour = mix(elder_colour(old, colour), colour, slide);
-    }
-    if ((F.flags & SHOW_PAGES) != 0u) {
-        let h = hash(index);
-        colour = vec3f(unit(h), unit(hash(h)), unit(hash(h + 7u))) * 0.8 + 0.1;
-    }
-    // The splat's true middle, as seen from this pixel's middle, in pixels: 12 bits an axis over +-8.
-    let rel = from_eye(F, pages[index].origin) + pages[index].size * unpack_place(place[hit.x])
-            + elder_normal(place[elder_from(F) + hit.x], own) * (unpack_slide(place[hit.x]) * pages[index].spacing * (1.0 - slide));
-    var rough = unpack_rough(words.x, slide);
+fn caernarfon_surface(
+    id: vec2u, hit_y: u32, splat: u32, slide: f32, rel: vec3f, base_n: vec3f, view: vec3f,
+) -> SurfaceLook {
+    let it = made_of(splat, slide);
+    var colour = it.rgb;
+    var n = base_n;
+    var rough = it.a;
     var terrain_ao = 1.0;
+    var ocean_spec_add = vec3f(0.0);
 
     // Screen-Space Micro-Crevice Ambient Occlusion across Gaussian splats (grounds slopes, banks & ruts!)
     if (F.dem_mode > 0.5 && id.x > 2u && id.y > 2u && id.x < u32(F.width) - 3u && id.y < u32(F.height) - 3u) {
-        let my_n = bitcast<f32>(hit.y);
+        let my_n = bitcast<f32>(hit_y);
         if (my_n > 0.0) {
-            var occ = 0.0;
-            let p_i = vec2i(id.xy);
+            let p_i = vec2i(id);
             let n_l = near_at(p_i + vec2i(-3, 0));
             let n_r = near_at(p_i + vec2i(3, 0));
             let n_u = near_at(p_i + vec2i(0, -3));
             let n_d = near_at(p_i + vec2i(0, 3));
             let avg_n = 0.25 * (n_l + n_r + n_u + n_d);
-            // Neighbor significantly closer than center pixel -> concave crevice/gully!
-            occ = clamp((avg_n - my_n) / max(my_n, 1e-4) * 5.5, 0.0, 0.28);
+            let occ = clamp((avg_n - my_n) / max(my_n, 1e-4) * 5.5, 0.0, 0.28);
             terrain_ao = 1.0 - occ;
         }
     }
 
     // 3-Tier Whole-Planet Earth + 64 km North Wales + 2 km Core PBR / Satellite + Seamless Planetary Ocean!
-    var ocean_spec_add = vec3f(0.0);
     if (F.dem_mode > 0.5 && (F.flags & SHOW_PAGES) == 0u) {
+        let index = owners[splat / CHUNK];
         let up_here = normalize(rel - F.middle);
-        // Cancellation-free planetary altitude in metres (accurate to <0.03 m even from 1,000 km orbit — zero float32 ULP ocean speckles!)
         let R_EARTH = 6371000.0;
         let h_eye = F.high * 1000.0;
         let rad = length(rel - F.middle);
@@ -312,8 +189,6 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         let luv = lidar_uv_rel(F, rel);
         let euv = earth_equirect_uv(F, up_here);
 
-        // Always sample our 3-layer Real Earth Satellite Array (0=Whole-Planet Earth, 1=64km North Wales, 2=2km Core)!
-        // Whole-Planet Earth (2048x2048 = ~12 km/px at UK lat) stays full crisp MIP 0 all the way up to 8,000 km orbit!
         let earth_mip = clamp(log2(max(cam_dist / 8000000.0, 1.0)), 0.0, 4.0);
         let reg_mip   = clamp(log2(max(cam_dist / 9000.0, 1.0)), 0.0, 4.0);
         let core_mip  = clamp(log2(max(cam_dist / 520.0, 1.0)), 0.0, 4.0);
@@ -321,29 +196,22 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         let reg_col   = textureSampleLevel(ortho_tex, level_, duv.xy, 1, reg_mip).rgb;
         let core_col  = textureSampleLevel(ortho_tex, level_, luv.xy, 2, core_mip).rgb;
 
-        // Smoothly crossfade 64 km North Wales patch into Whole-Planet Earth past 110..300 km so orbit shows zero square patch!
         let reg_blend = duv.z * smoothstep(300000.0, 105000.0, cam_dist);
         let global_earth_rgb = mix(earth_col, reg_col, reg_blend);
         let full_ortho_rgb = mix(global_earth_rgb, core_col, luv.z);
 
-        // Unified Planetary Ocean Water: accounts for coarse-brick f16 splat jitter (`pages[index].spacing`)
-        // so oceans are 100% silky smooth & speckle-free from 1 m walk all the way to 1,000 km orbit!
         let high_alt_sea = smoothstep(1800.0, 4200.0, cam_dist);
         let splat_err = pages[index].spacing * 0.65;
         let sea_elev_tol = 0.35 + splat_err;
         let sea_elev_band = 1.15 + splat_err * 0.85;
         let near_sea_level = 1.0 - smoothstep(sea_elev_tol, sea_elev_tol + sea_elev_band, high_m);
         let not_inner_estuary = max(1.0 - smoothstep(0.35, 0.95, luv.z), high_alt_sea);
-        // Ocean/strait chroma detector (smooth bilinear texture, zero splat jitter!):
-        // detects both deep Atlantic blue AND shallow turquoise Menai Strait waters while rejecting green land & tan beaches
         let water_chroma = smoothstep(-0.005, 0.032, global_earth_rgb.b - global_earth_rgb.r * 1.12);
         let low_land_cap = 1.0 - smoothstep(12.0 + splat_err * 1.5, 45.0 + splat_err * 2.5, high_m);
         let ocean_w = clamp(not_inner_estuary * max(near_sea_level * water_chroma, near_sea_level * (1.0 - smoothstep(0.0, 4.0, splat_err)) * (1.0 - smoothstep(0.18, 0.65, high_m))), 0.0, 1.0);
-        // At orbital distances (> 40 km), rely cleanly on bilinear water_chroma gated by low_land_cap -> 100% glass-smooth global oceans!
         let orbit_sea_w = smoothstep(25000.0, 85000.0, cam_dist);
         let ocean_final = mix(ocean_w, water_chroma * low_land_cap * not_inner_estuary, orbit_sea_w);
 
-        // Start from authentic Whole-Planet Earth surface color everywhere outside our 2km historical core
         let global_lift = clamp(pow(max(global_earth_rgb, vec3f(0.001)), vec3f(0.95)) * 1.08, vec3f(0.010), vec3f(0.95));
         colour = mix(colour, global_lift, 0.96);
 
@@ -359,7 +227,6 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             let pn = dot(rel_dem, F.dem_north);
             let m_macro = 0.5 + 0.5 * sin(pe * 0.018 + sin(pn * 0.014) * 2.1) * cos(pn * 0.021 - cos(pe * 0.016) * 1.8);
 
-            // Sample real photographed CC0 PBR terrain layers (dual-scale anti-tiled!)
             let p_grass  = sample_ground_pbr(pe, pn, 0, cam_dist, m_macro);
             let p_forest = sample_ground_pbr(pe, pn, 1, cam_dist, m_macro);
             let p_beach  = sample_ground_pbr(pe, pn, 2, cam_dist, m_macro);
@@ -395,9 +262,6 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             let blend_ao = (p_grass.ao * w_grass + p_forest.ao * w_forest + p_beach.ao * wet_shore + p_rock.ao * w_rock + p_cobble.ao * w_urban) / w_sum;
             let blend_rough = (p_grass.rough * w_grass + p_forest.rough * w_forest + mix(0.32, p_beach.rough, smoothstep(-0.1, 1.2, high_m)) * wet_shore + p_rock.rough * w_rock + p_cobble.rough * w_urban) / w_sum;
 
-            // Inside the 2km Caernarfon core: Historical eras use photographed CC0 PBR turf/woodland up close,
-            // smoothly blending into lush green regional North Wales as you zoom out (zero visible 2 km square seam!);
-            // 2026 Modern drapes Copernicus Sentinel-2 L2A satellite imagery blended with CC0 PBR micro-detail!
             let hist_dist_fade = smoothstep(4500.0, 1350.0, cam_dist);
             let hist_pbr_w = luv.z * (1.0 - F.era_ortho) * (1.0 - ocean_final) * hist_dist_fade;
             let close_pbr_blend = max(hist_pbr_w, (1.0 - F.era_ortho) * smoothstep(3200.0, 450.0, cam_dist) * duv.z * (1.0 - ocean_final) * 0.60);
@@ -405,7 +269,6 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             rough = mix(rough, blend_rough, max(close_pbr_blend, luv.z * 0.45));
             terrain_ao *= mix(1.0, blend_ao, close_pbr_blend * 0.85);
 
-            // 2026 Modern Copernicus Sentinel-2 L2A core + regional satellite draping with PBR ground grain
             if (F.era_ortho > 0.01) {
                 let ortho_lift = clamp(pow(max(full_ortho_rgb, vec3f(0.001)), vec3f(0.94)) * 1.08, vec3f(0.010), vec3f(0.95));
                 let detail_mod = mix(1.0, clamp(dot(blend_col, vec3f(0.3, 0.59, 0.11)) * 2.6 + 0.56, 0.78, 1.22), 1.0 / (1.0 + cam_dist * 0.014));
@@ -416,7 +279,6 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
                 rough = mix(rough, mix(0.76, 0.92, smoothstep(0.02, 0.14, greenness)), ortho_w * 0.65);
             }
 
-            // Tangent-space normal perturbation on dry land (fades past 180m)
             let norm_fade = (1.0 / (1.0 + cam_dist * 0.010)) * (1.0 - ocean_final);
             let t_east = normalize(F.dem_east - n * dot(F.dem_east, n));
             let t_north = normalize(cross(n, t_east));
@@ -424,12 +286,10 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             n = normalize(mix(n, n_pbr, (0.72 - F.era_ortho * 0.16) * duv.z * norm_fade));
         }
 
-        // Seamless Planetary Ocean Water across Menai Strait, Caernarfon Bay, Irish Sea, Atlantic & Global Oceans!
         if (ocean_final > 0.01) {
             let ref_ax = select(F.dem_east, F.dem_north, abs(dot(F.dem_east, up_here)) > 0.92);
             let t_e = normalize(ref_ax - up_here * dot(ref_ax, up_here));
             let t_n = normalize(cross(up_here, t_e));
-            // Subtle animated ocean swell normals
             let w_scale = 1.0 / max(cam_dist * 0.004, 18.0);
             let wp_e = dot(rel, t_e) * w_scale;
             let wp_n = dot(rel, t_n) * w_scale;
@@ -438,7 +298,6 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             let n_sea = normalize(up_here + (t_e * sw1 + t_n * sw2) * 0.022 * (1.0 / (1.0 + cam_dist * 0.00025)));
             n = normalize(mix(n, n_sea, ocean_final));
 
-            // Keep shallow Menai Strait turquoise sandbars from Sentinel-2 imagery while deepening open Irish Sea / Atlantic!
             let deep_sea = vec3f(0.008, 0.032, 0.068);
             let shallow_sea = mix(vec3f(0.014, 0.056, 0.074), global_earth_rgb * 0.56, 0.58);
             let sea_col = mix(deep_sea, shallow_sea, clamp(reg_blend * 0.82, 0.0, 0.82));
@@ -446,7 +305,6 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             rough = mix(rough, 0.14, ocean_final);
             terrain_ao = mix(terrain_ao, 1.0, ocean_final);
 
-            // Crisp Fresnel sky reflection & sunlit ocean glint (planet-spherical up, day-scaled!)
             let sun_day = clamp(dot(up_here, F.sun) * 2.5 + 0.15, 0.02, 1.0);
             let ndotv = max(dot(n, -view), 0.02);
             let fres = 0.03 + 0.72 * pow(1.0 - ndotv, 4.0);
@@ -458,19 +316,192 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             ocean_spec_add = (sky_refl * fres + vec3f(1.0, 0.94, 0.82) * spec_glint) * ocean_final;
         }
     }
-    var light = vec3f(0.0);
-    if ((F.flags & PLAIN_LIGHT) != 0u) {
-        light = lit(colour, n, rough, view, normalize(rel - F.middle)) * terrain_ao + ocean_spec_add;
-    } else {
+    return SurfaceLook(colour, n, rough, terrain_ao, ocean_spec_add);
+}
+
+fn sun_is_up(rel: vec3f) -> bool {
+    let away = rel - F.middle;
+    return risen(max(0.0, length(away) * 0.001 - SEA), dot(F.sun, normalize(away))) > 0.0;
+}
+
+// Light on a place in the open air. `rel` is seen from the eye, metres. In this order: what the charts hold of the sun and of
+// what stands around; then the colour and the light of the sky; then the sunlit ground around, on which the rest waits as two
+// colours; then the air between. The card gives every thread room for the most that any of them holds at once, whichever way
+// it goes, and the less that is the more threads run side by side while others wait for the charts.
+fn in_the_open(id: vec2u, hit_y: u32, rel: vec3f, base_n: vec3f, cell: f32, ask: u32, splat: u32, slide: f32, at: vec2f) -> vec3f {
+    var free = 1.0;
+    if (dot(base_n, F.sun) > 0.0 && sun_is_up(rel) && (F.flags & NO_SHADOWS) == 0u) { free = sun_free_of(rel, base_n, cell, 12u, ask); }
+    let h = horizon_of(rel, base_n);
+    let from_middle = rel - F.middle;
+    let up = normalize(from_middle);
+    let high = max(0.0, length(from_middle) * 0.001 - SEA);
+    let sun_mu = dot(F.sun, up);
+    let view = normalize(ray_of(at));
+    let surf = caernarfon_surface(id, hit_y, splat, slide, rel, base_n, view);
+    let colour = surf.colour;
+    let n = surf.normal;
+    let open = SUN_POWER * sun_through(high, sun_mu);
+    var sun_direct = open * free;
+    // Subtle drifting Welsh cumulus cloud shadows across Snowdonia & Menai valley
+    if (F.dem_mode > 0.5) {
+        let dem_from_eye = from_eye(F, F.dem_origin_at) + F.dem_origin_rest;
+        let rel_dem = rel - dem_from_eye;
+        let ce = dot(rel_dem, F.dem_east);
+        let cn = dot(rel_dem, F.dem_north);
+        let c_dens = cloud_fbm(vec2f(ce, cn) * 0.00028 + vec2f(F.time * 0.003, -F.time * 0.0015));
+        let c_shadow = 1.0 - smoothstep(0.56, 0.80, c_dens) * 0.32;
+        sun_direct *= c_shadow;
+    }
+    let from_ = inset(vec2f((sun_mu + 0.3) / 1.3, sqrt(clamp(high / AIR, 0.0, 1.0))), vec2f(128.0, 16.0));
+    let base = textureSampleLevel(whole, level_, from_, 0, 0.0).rgb + NIGHT;
+    let rise = textureSampleLevel(whole, level_, from_, 1, 0.0).rgb;
+    let side = textureSampleLevel(whole, level_, from_, 2, 0.0).rgb;
+    let sunward = normalize(F.sun - up * sun_mu + up * 1e-5);
+    let sky = sky_light(h, rel, n, sunward, base, rise, side);
+    // What the ground around throws back, from where the sun falls on it and from under the sky. Its colour is not
+    // known here: half as this place, half as ground is on the whole. Obstacles whose shaded backs face this place
+    // have already been left out of `sky.bounce`, and shaded obstacles reflect the local sky dome rather than the
+    // sunset horizon hidden behind the hill, so they never glow warmer than the sky they block. Of that light little comes
+    // back (0.45 of it, and from ground no paler than 0.45), so that shade deepens towards the rock that casts it.
+    let tint = mix(colour, vec3f(0.27, 0.24, 0.20), 0.5) * F.bounce;
+    let local_sky = mix(max(base + rise * 0.6, NIGHT), sky.light / max(sky.share * PI, 1e-3), smoothstep(0.02, 0.18, sky.share));
+    let around = ((sky.light + tint * open * sky.bounce + min(tint, vec3f(0.45)) * local_sky * (PI * 0.45 * sky.ambient)) / PI) * surf.ao;
+    let m = reflect(view, n);
+    let mirrored = max(base + rise * max(dot(m, up), 0.0) + side * dot(m, sunward), vec3f(0.0)) * sky.share * surf.ao;
+    var light = lit_by(colour, n, surf.rough, view, sun_direct, around, mirrored) + surf.ocean_spec;
+    if (sky.lit > 0.0) { light += colour * tint * open * (sky.lit / PI) * glow_around(h.wide, h.close, rel, n) * surf.ao; }
+
+    // The air between. From far out all of it lies in a thin layer before the ground, too thin for the solid picture:
+    // its steps showed as rings.
+    let away = length(rel) * 0.001;
+    if (F.high > 40.0) {
+        let up_here = normalize(-F.middle);
+        let way = normalize(ray_of(at));
+        let mu = dot(way, up_here);
+        let air = in_air(F.high, mu);
+        let nu = dot(way, F.sun);
+        let r = air_along(F.high, mu, dot(F.sun, up_here), nu, air.x, max(away, air.x), 12u, NO_GLOW, -1);
+        return light * r.left + light_of(r, nu);
+    }
+    let s = sqrt(clamp((away - F.haze_near) / (F.haze_far - F.haze_near), 0.0, 1.0)) * 32.0;
+    let z = dot(rel, F.ahead);
+    let uv = (axis_of(F) + vec2f(dot(rel, F.right), -dot(rel, F.up)) * F.focal / max(z, F.near)) / vec2f(F.width, F.height);
+    let w = vec3f(uv, (max(s, 1.0) - 0.5) / 32.0);
+    let first = min(s, 1.0);
+    return light * mix(vec3f(1.0), textureSampleLevel(left_, level_, w, 0.0).rgb, first) + textureSampleLevel(added, level_, w, 0.0).rgb * first;
+}
+
+fn open_sky(view: vec3f) -> vec3f {
+    if ((F.flags & MAGENTA_SKY) != 0u) { return vec3f(2.0, 0.0, 2.0); }
+    let up = normalize(-F.middle);
+    let mu = dot(view, up);
+    let nu = dot(view, F.sun);
+    let at = sky_place(F.high, mu, dot(F.sun, up), nu);
+    let gas = textureSampleLevel(skies, level_, at, 0, 0.0);
+    let dust = textureSampleLevel(skies, level_, at, 1, 0.0);
+    let many_ = textureSampleLevel(skies, level_, at, 2, 0.0);
+    let left = vec3f(gas.a, dust.a, many_.a);
+    var light = light_of(Glow(gas.rgb, dust.rgb, many_.rgb, left), nu) + NIGHT * left;
+    // The sun's disc, a little darker towards its edge.
+    let off = length(view - F.sun) / SUN_WIDTH;
+    if (to_sea(F.high, mu) < 0.0) {
+        if (off < 1.0) { light += left * SUN_POWER * 14.0 * (0.4 + 0.6 * sqrt(1.0 - off * off)); }
+        // And the glare it makes in any eye.
+        light += left * SUN_POWER * (0.5 * exp(-0.45 * max(off - 1.0, 0.0)) + 0.03 * exp(-0.06 * off));
+    }
+    var sky_col = light;
+    // Layered Atlantic North Wales cumulus clouds floating at 3.8 km above Eryri & the Menai Strait
+    if (F.dem_mode > 0.5 && mu > 0.025 && F.high < 12.0) {
+        let t_cloud = 3.8 / max(mu, 0.04);
+        let hit_dir = view * t_cloud;
+        let ce = dot(hit_dir, F.dem_east);
+        let cn = dot(hit_dir, F.dem_north);
+        let drift = vec2f(F.time * 0.012, -F.time * 0.006);
+        let p_c = vec2f(ce, cn) * 0.14 + drift;
+        let base_c = cloud_fbm(p_c);
+        let detail_c = cloud_fbm(p_c * 2.4 + vec2f(base_c * 1.4, -base_c * 1.1));
+        let cov = smoothstep(0.47, 0.78, base_c * 0.68 + detail_c * 0.36);
+        // Sunlit warm cloud rims + soft cool slate undersides
+        let sun_step = cloud_fbm(p_c + vec2f(dot(F.sun, F.dem_east), dot(F.sun, F.dem_north)) * 0.32);
+        let lit_top = clamp(0.45 + (base_c - sun_step) * 2.2 + max(nu, 0.0) * 0.35, 0.20, 1.15);
+        let sun_tint = SUN_POWER * sun_through(3.8, max(dot(F.sun, up), 0.06)) * 0.14;
+        let silver = vec3f(1.02, 0.98, 0.92) * sun_tint * lit_top;
+        let shade_c = mix(sky_col * 0.85, vec3f(0.18, 0.22, 0.29) * max(sun_tint.x, 0.15), 0.55);
+        let cloud_rgb = mix(shade_c, silver + shade_c * 0.45, smoothstep(0.25, 0.95, lit_top));
+        let horizon_fade = smoothstep(0.025, 0.20, mu);
+        sky_col = mix(sky_col, cloud_rgb, cov * horizon_fade * 0.78);
+    }
+    return sky_col;
+}
+
+// What a splat is made of: its colour, and how rough it is.
+fn made_of(splat: u32, slide: f32) -> vec4f {
+    let words = look[splat];
+    var colour = unpack_colour(words.y);
+    if (slide < 1.0) { colour = mix(elder_colour(place[elder_from(F) + splat], colour), colour, slide); }
+    if ((F.flags & SHOW_PAGES) != 0u) {
+        let k = hash(owners[splat / CHUNK]);
+        colour = vec3f(unit(k), unit(hash(k)), unit(hash(k + 7u))) * 0.8 + 0.1;
+    }
+    return vec4f(colour, unpack_rough(words.x, slide));
+}
+// The light of the first steps, for the marbles and for checks of shape and colour: light.wgsl.
+fn plainly(id: vec2u, hit_y: u32, splat: u32, n: vec3f, slide: f32, at: vec2f, rel: vec3f) -> vec3f {
+    let view = normalize(ray_of(at));
+    let surf = caernarfon_surface(id, hit_y, splat, slide, rel, n, view);
+    return lit(surf.colour, surf.normal, surf.rough, view, normalize(rel - F.middle)) * surf.ao + surf.ocean_spec;
+}
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_index) l: u32) {
+    let inside = id.x < u32(F.width) && id.y < u32(F.height);
+    let at = vec2f(id.xy) + 0.5;
+    var hit = vec2u(0u);
+    if (inside) { hit = settle(vec2i(id.xy)) & vec2u(NUMBER, 0xffffffffu); }
+    // What the pixel shows is worked out before anything is lit: the group must know where all its places are first.
+    var slide = 1.0;
+    var n = vec3f(0.0);
+    var lit_at = vec3f(0.0);
+    var cell = 0.0;
+    if (hit.y != 0u) {
+        let index = owners[hit.x / CHUNK];
+        slide = bitcast<f32>(drawing.list[index].y);
+        let own = unpack_normal(look[hit.x].x);
+        let way = elder_normal(place[elder_from(F) + hit.x], own);
+        n = own;
+        if (slide < 1.0) { n = normalize(mix(way, own, slide)); }
+        // The splat's true middle, as seen from the eye.
+        let spacing = pages[index].spacing;
+        let where_ = place[hit.x];
+        let rel = from_eye(F, pages[index].origin) + pages[index].size * unpack_place(where_) + way * (unpack_slide(where_) * spacing * (1.0 - slide));
+        // And from this pixel's middle, in pixels: 12 bits an axis over +-8.
+        let scale = F.focal / max(dot(rel, F.ahead), F.near);
+        let middle = axis_of(F) + vec2f(dot(rel, F.right), -dot(rel, F.up)) * scale;
+        let off = vec2u(round(clamp((middle - at) / 16.0 + 0.5, vec2f(0.0), vec2f(1.0)) * 4095.0));
+        let size = u32(clamp(spacing * scale * 16.0, 0.0, 255.0));
+        textureStore(offsets, id.xy, vec4u(off.x | (off.y << 12u) | (size << 24u), pack4x8snorm(vec4f(n, 0.0)), 0u, 0u));
+        // One pixel in sixteen says what it shows. A brick is some twenty pixels wide.
+        if (((id.x + 4u * id.y) & 15u) == (F.turn & 15u)) { atomicStore(&sight[index], F.clock); }
         // The light is that of the splat's own place, where the filter takes it to be. Coarse ground close by has
         // splats tens of pixels wide: those ask per pixel, or a shadow's edge steps in whole splats until the fine comes.
-        let wide = pages[index].spacing * F.focal * bitcast<f32>(hit.y) > 2.5;
-        light = in_the_open(select(rel, ray_of(at) / bitcast<f32>(hit.y), wide), colour, n, rough, view, pages[index].spacing * (2.0 - slide), terrain_ao) + ocean_spec_add;
+        let nearness = bitcast<f32>(hit.y);
+        lit_at = select(rel, ray_of(at) / nearness, spacing * F.focal * nearness > 2.5);
+        cell = spacing * (2.0 - slide);
+        if ((F.flags & (PLAIN_LIGHT | NO_SHADOWS)) == 0u && dot(n, F.sun) > 0.0) { into_the_box(lit_at); }
+    }
+    workgroupBarrier();
+    ask_for_all(l);
+    workgroupBarrier();
+    if (!inside) { return; }
+    var light = vec3f(0.0);
+    if (hit.y == 0u) {
+        let view = normalize(ray_of(at));
+        if ((F.flags & PLAIN_LIGHT) != 0u) { light = sky(view); } else { light = open_sky(view); }
+        textureStore(offsets, id.xy, vec4u(0u));
+    } else if ((F.flags & PLAIN_LIGHT) != 0u) {
+        light = plainly(id.xy, hit.y, hit.x, n, slide, at, lit_at);
+    } else {
+        light = in_the_open(id.xy, hit.y, lit_at, n, cell, atomicLoad(&asked_of), hit.x, slide, at);
     }
     textureStore(picture, id.xy, vec4f(light, min(bitcast<f32>(hit.y) * F.deep, 60000.0)));
-    let scale = F.focal / max(dot(rel, F.ahead), F.near);
-    let middle = axis_of(F) + vec2f(dot(rel, F.right), -dot(rel, F.up)) * scale;
-    let off = vec2u(round(clamp((middle - at) / 16.0 + 0.5, vec2f(0.0), vec2f(1.0)) * 4095.0));
-    let size = u32(clamp(pages[index].spacing * scale * 16.0, 0.0, 255.0));
-    textureStore(offsets, id.xy, vec4u(off.x | (off.y << 12u) | (size << 24u), pack4x8snorm(vec4f(n, 0.0)), 0u, 0u));
 }

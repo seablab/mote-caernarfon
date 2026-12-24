@@ -37,8 +37,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             let step = vec2i(x, y);
             let q = clamp(p + step, vec2i(0), last);
             let c = textureLoad(picture, q, 0);
-            if (abs(c.w - own.w) > 0.04 * own.w) { continue; }
             let there = textureLoad(offsets, q, 0);
+            if (abs(c.w - own.w) > 0.04 * own.w) { continue; }
             let alike = clamp((dot(facing, unpack4x8snorm(there.y).xyz) - 0.35) * 3.0, 0.0, 1.0);
             if (alike <= 0.0) { continue; }
             let word = there.x;

@@ -1,14 +1,17 @@
 // WHY: the book-keeping of the ground, all of it on the card. A node is a brick that exists. Its children
 // are a family of eight nodes, side by side, made together in one frame.
 //
-// Three things are handed out from stacks of free places: families, fields and chunks of 64 splats. Only a
-// brick with children keeps its field; the finest ones, two thirds of all, keep none. That is what leaves
-// room for the ground in every direction.
+// Three things are handed out from stacks of free places: families, fields and chunks of 64 splats. A brick keeps its
+// field only while one of its children is split, or a walker is about to need it (`under_foot`, choose.wgsl): a third of
+// those with children. The others let it go, and it is made again when a child splits: always in one step from its
+// parent's, which is kept, and from the stones it was made with, which are written down (`Stock`, stones.wgsl), so it comes
+// back the same to the bit. HYowshi's idea (pull request 5). That is what leaves room for the ground in every direction.
 
 override FAMILIES : u32 = 1024u;
 override FIELDS   : u32 = 1024u;
 override CHUNKS   : u32 = 1024u;
 override MOST_KIDS : u32 = 3072u;    // bricks made in a frame, at most
+override MOST_SPLITS : u32 = 384u;   // and bricks split. The jobs of those lie behind the bricks', then those of the fields made again
 
 const ROOT_COUNT = 64u;
 const BUILT = 1u;       // node state
@@ -20,12 +23,12 @@ struct Node {
     level  : u32,
     parent : u32,       // node, or NONE
     kids   : u32,       // family, or NONE
-    field  : u32,       // kept only while it has children
+    field  : u32,       // or NONE
     state  : u32,
     born   : f32,       // seconds
     slide  : f32,       // 0: looks like its parent. 1: looks like itself
-    spare0 : u32,
-    spare1 : u32,
+    kin    : u32,       // of its children, a bit for each: is it open? And from bit 8: does it have children itself?
+    spare  : u32,
 }
 
 struct Job {            // one field to make
@@ -51,6 +54,10 @@ struct Control {
     made     : u32,             // families since the start
     dropping : atomic<u32>,     // families already unwanted and on their way out
     wish     : array<atomic<u32>, 64>,      // families wanted, by how badly
+    again    : atomic<u32>,     // fields to make again this frame
+    spare0   : u32,
+    spare1   : u32,
+    spare2   : u32,
     stacks   : array<u32>,      // the free places: families, then fields from FAMILIES, then chunks from FAMILIES + FIELDS
 }
 

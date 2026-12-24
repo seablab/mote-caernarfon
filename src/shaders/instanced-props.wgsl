@@ -25,6 +25,7 @@ struct InstMatUniform {
 @group(0) @binding(11) var whole : texture_2d_array<f32>;
 @group(0) @binding(12) var added : texture_3d<f32>;
 @group(0) @binding(13) var left_ : texture_3d<f32>;
+@group(0) @binding(14) var sun_rows : texture_2d<u32>;
 
 @group(1) @binding(0) var<uniform> M : InstMatUniform;
 @group(1) @binding(1) var albedo_tex : texture_2d<f32>;
@@ -152,8 +153,9 @@ fn apply_haze_inst(rel: vec3f, screen_xy: vec2f, view: vec3f, surface: vec3f) ->
         let up_here = normalize(-F.middle);
         let mu = dot(view, up_here);
         let air = in_air(F.high, mu);
-        let r = air_along(F.high, mu, dot(F.sun, up_here), dot(view, F.sun), air.x, max(away, air.x), 12u, NO_GLOW, -1);
-        return surface * r.left + r.light;
+        let nu = dot(view, F.sun);
+        let r = air_along(F.high, mu, dot(F.sun, up_here), nu, air.x, max(away, air.x), 12u, NO_GLOW, -1);
+        return surface * r.left + light_of(r, nu);
     }
     let s = sqrt(clamp((away - F.haze_near) / (F.haze_far - F.haze_near), 0.0, 1.0)) * 32.0;
     let uv = screen_xy / vec2f(F.width, F.height);

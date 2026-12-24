@@ -94,27 +94,40 @@ fn into_box(middle: vec3f, half_: vec3f, c: vec3f) -> vec3f {
     return middle + d * min(1.0, min(s.x, min(s.y, s.z)));
 }
 
+// The pixels of this frame that a group of 8 x 8 shown ones looks at, fetched once: each looks at nine. The picture drawn is never
+// larger than the one shown, so eight of them and one on each side are enough, and one more for rounding. Light squeezed, as
+// YCoCg, and nearness.
+const EDGE = 11;
+var<workgroup> near_by : array<vec4f, 121>;
+// Where the sample of a shown pixel would lie among the pixel numbers of this frame: pixel i's own lies at i + 0.5 - shift.
+fn among(id: vec2u) -> vec2f { return (vec2f(id) + 0.5) / vec2f(U.shown_width, U.shown_height) * vec2f(F.width, F.height) - 0.5 + F.shift; }
+
 @compute @workgroup_size(8, 8)
-fn main(@builtin(global_invocation_id) id: vec3u) {
+fn main(@builtin(global_invocation_id) id: vec3u, @builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) l: u32) {
+    let last = vec2i(vec2f(F.width, F.height)) - 1;
+    let first = vec2i(round(among(group.xy * 8u))) - 1;
+    for (var k = i32(l); k < EDGE * EDGE; k += 64) {
+        let c = textureLoad(picture, clamp(first + vec2i(k % EDGE, k / EDGE), vec2i(0), last), 0);
+        near_by[k] = vec4f(ycocg(squeeze(scrub(c.rgb) * F.exposure)), c.w);
+    }
+    workgroupBarrier();
     let shown = vec2f(U.shown_width, U.shown_height);
     if (f32(id.x) >= shown.x || f32(id.y) >= shown.y) { return; }
     let slot = u32(id.y) * u32(shown.x) + u32(id.x);
     let size = vec2f(F.width, F.height);
     let uv = (vec2f(id.xy) + 0.5) / shown;
     let at = uv * size;                     // in the picture drawn, as if it had not been shifted
-    let src = at - 0.5 + F.shift;           // in its pixel numbers: pixel i's sample lies at i + 0.5 - shift
+    let src = among(id.xy);
     let base = vec2i(round(src));
-    let last = vec2i(size) - 1;
+    let row = (base.y - first.y) * EDGE + base.x - first.x;         // of the middle one of the nine
 
     // This frame's 3x3, and the nearest surface in it: a thin stone before the hills carries its own motion.
-    var taps : array<vec4f, 9>;
     var nearest = 0.0;
     var farthest = ENDLESS;
     for (var k = 0; k < 9; k++) {
-        let c = textureLoad(picture, clamp(base + vec2i(k % 3 - 1, k / 3 - 1), vec2i(0), last), 0);
-        taps[k] = c;
-        nearest = max(nearest, c.w);
-        if (c.w > 0.0) { farthest = min(farthest, c.w); }
+        let w = near_by[row + (k / 3 - 1) * EDGE + k % 3 - 1].w;
+        nearest = max(nearest, w);
+        if (w > 0.0) { farthest = min(farthest, w); }
     }
     let ground = nearest > 0.0;
     let ray = F.ahead + (F.right * (at.x - 0.5 * size.x) + F.up * (0.5 * size.y - at.y)) / F.focal;
@@ -143,9 +156,9 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         for (var k = 0; k < 4; k++) {
             let o = vec2i(k & 1, k >> 1);
             let w = select(1.0 - f.x, f.x, o.x == 1) * select(1.0 - f.y, f.y, o.y == 1);
-            if (w <= TAP_LEAST) { continue; }
             let q = clamp(b + o, vec2i(0), vec2i(shown) - 1);
             var tap = was_far[u32(q.y) * u32(shown.x) + u32(q.x)];
+            if (w <= TAP_LEAST) { continue; }
             if (tap < 0.0) { tap = ENDLESS; }
             let nearer = expected - tap;
             sure = max(sure, select(1.0, clamp(tolerance / nearer, 0.0, 1.0), nearer > 0.0));
@@ -171,28 +184,30 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     var m2 = vec3f(0.0);
     var low = vec3f(1e5);
     var high = vec3f(-1e5);
+    // The window is one along x times one along y: three of each serve all nine.
+    let dx = (src.x - vec3f(clamp(base.xxx + vec3i(-1, 0, 1), vec3i(0), last.xxx))) * kernel;
+    let dy = (src.y - vec3f(clamp(base.yyy + vec3i(-1, 0, 1), vec3i(0), last.yyy))) * kernel;
+    let along_x = vec3f(lanczos2(dx.x), lanczos2(dx.y), lanczos2(dx.z));
+    let along_y = vec3f(lanczos2(dy.x), lanczos2(dy.y), lanczos2(dy.z));
     for (var k = 0; k < 9; k++) {
-        let q = clamp(base + vec2i(k % 3 - 1, k / 3 - 1), vec2i(0), last);
-        let d = src - vec2f(q);
-        let w = lanczos2(d.x * kernel) * lanczos2(d.y * kernel);
-        let c = squeeze(scrub(taps[k].rgb) * F.exposure);
-        sum += c * w;
+        let w = along_x[k % 3] * along_y[k / 3];
+        let y = near_by[row + (k / 3 - 1) * EDGE + k % 3 - 1].xyz;
+        sum += y * w;
         weights += w;
-        let y = ycocg(c);
         m1 += y;
         m2 += y * y;
         low = min(low, y);
         high = max(high, y);
     }
     // The window's lobes go below zero: what it gives is held inside the 3x3, or edges would ring.
-    let now = rgb(clamp(ycocg(sum / max(weights, 1e-4)), low, high));
+    let now = rgb(clamp(sum / max(weights, 1e-4), low, high));
     // Surer where one of this frame's samples fell on the pixel than where it lies between them.
     let confidence = clamp(1.0 - length(src - vec2f(base)), 0.25, 1.0);
 
     // Kept for the next frame's test: the distance of this pixel's own surface, never the nearest round it. The 3x3 moves
     // with each frame's shift, so the nearest round it was a stone in one frame and the ground behind in the next, and
     // the ground just beyond every outline was taken for ground just uncovered: its history was let go at rest.
-    let own = taps[4].w;
+    let own = near_by[row].w;
     far[slot] = select(SKY, length(ray) * F.deep / max(own, 1e-30), own > 0.0);
     if (fresh) {
         textureStore(result, id.xy, vec4f(now, 1.0 / U.most));

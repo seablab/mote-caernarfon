@@ -434,6 +434,7 @@ export class PropRenderer {
         smoothed: GPUTexture,
         chartLooks: readonly (GPUBuffer | GPUTextureView | GPUSampler)[],
         airLooks: readonly GPUTextureView[],
+        sunRows: GPUTextureView,
         pbr: PbrGpuResources,
         instanced?: InstancedPropRenderer,
         vbaoDesc?: GPUComputePassDescriptor,
@@ -442,7 +443,7 @@ export class PropRenderer {
         const hasWater = this.waterIndices > 0;
         if ((!hasOpaque && !hasWater) || !this.opaquePipeline || !this.waterPipeline || !this.depthTex || !this.reflectionCopy) return;
 
-        const pbrLooks = [pbr.albedoView, pbr.normalView, pbr.armView, pbr.sampler, this.reflectionCopy.createView()] as const;
+        const pbrLooks = [pbr.albedoView, pbr.normalView, pbr.armView, pbr.sampler, this.reflectionCopy.createView(), sunRows] as const;
         this.group ??= bind(this.gpu, this.opaquePipeline, uniform, picture.createView(), ...chartLooks, ...airLooks, ...pbrLooks);
         this.waterGroup ??= bind(this.gpu, this.waterPipeline, uniform, picture.createView(), ...chartLooks, ...airLooks, ...pbrLooks);
 
@@ -470,7 +471,7 @@ export class PropRenderer {
                 pass.setBindGroup(0, this.group);
                 pass.drawIndexed(this.opaqueIndices, 1, 0, 0, 0);
             }
-            instanced?.drawInPass(pass, uniform, picture, chartLooks, airLooks);
+            instanced?.drawInPass(pass, uniform, picture, chartLooks, airLooks, sunRows);
             pass.end();
         }
 

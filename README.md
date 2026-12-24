@@ -37,8 +37,9 @@ A live, geographically surveyed **1:1 scale** digital archaeology & GIS temporal
 
 ## Requirements
 
-- **Browser:** Desktop **Google Chrome 157+ or Microsoft Edge 157+** with a compatible WebGPU GPU (`atomic-vec2u-min-max`, `subgroups`, `texture-formats-tier1`, `float32-filterable`, and `maxComputeWorkgroupStorageSize >= 25 KB`; Safari, Firefox, and phones cannot run it yet).
-- **No `shader-f16` required:** Includes upstream `3merillon/mote` merged hull blocks (`#5`), single-workgroup separable refine (`#5`), smoother terrain shadows & rock lighting, and 2-halves-per-word field storage (`#1`, no `shader-f16` feature needed).
+- **Browser:** Desktop **Google Chrome 157+ or Microsoft Edge 157+** with a compatible WebGPU GPU (`subgroups`, `texture-formats-tier1`, `float32-filterable`, and `maxComputeWorkgroupStorageSize >= 25 KB`; Safari, Firefox, and phones cannot run it yet).
+- **No 64-bit atomics required:** Includes upstream `3merillon/mote` 32-bit atomic fallback (`#10`, `?atomics=32`), so **Apple M1 Macs and Intel/AMD GPUs without `atomic-vec2u-min-max`** now draw the same picture bit-for-bit alongside the Dec 22–23 performance pass and shadow stability fixes.
+- **No `shader-f16` required:** Includes upstream `3merillon/mote` merged hull blocks (`#5`), row-based separable refine, smoother terrain shadows & rock lighting, and 2-halves-per-word field storage (`#1`, no `shader-f16` feature needed).
 - **Node.js 24+** (matching upstream `mote`).
 
 ---
@@ -86,7 +87,7 @@ Inside the browser HUD:
 
 ## Data Sources & Attribution
 
-- **Core WebGPU Gaussian Splat Engine:** [`3merillon/mote`](https://github.com/3merillon/mote) — MIT License (`Copyright (c) 2026 3merillon`; includes merged hull blocks & separable refine by `@HYowshi` in `#5` and optional `shader-f16` by `@gerrywastaken` in `#1`).
+- **Core WebGPU Gaussian Splat Engine:** [`3merillon/mote`](https://github.com/3merillon/mote) — MIT License (`Copyright (c) 2026 3merillon`; includes merged hull blocks & separable refine by `@HYowshi` in `#5`, optional `shader-f16` by `@gerrywastaken` in `#1`, and optional 64-bit atomics 32-bit fallback by `@diesdaas` in `#10`).
 - **1.0 m Airborne LiDAR DTM & DSM:** Natural Resources Wales / Welsh Government DataMapWales (Open Government Licence v3.0).
 - **Regional & Global Elevation:** AWS Open Data Mapzen Terrarium tiles.
 - **Whole-Planet Satellite Imagery:** NASA Visible Earth / Blue Marble Next Generation (Public Domain).

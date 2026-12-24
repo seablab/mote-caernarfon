@@ -1,4 +1,4 @@
-//! uses field forest stones
+//! uses field forest stones skyline
 // WHY: decides what ground exists and what is drawn, for every brick at once, with nothing asked of the
 // processor. In order: choose, control, retire, accept, orders; then the bricks are made; then commit.
 //
@@ -6,13 +6,18 @@
 // so near ground comes before far ground, and coarse ground beside fine ground, which would crack, comes
 // before both. It is measured from where the eye is and from where it is about to be.
 
-struct Plan { wish : u32, next : u32 }      // bucket + 1, or 0; then flags
+// A plan is one word: how badly the brick wants children (its bucket + 1, or 0), and flags.
 // The bricks are made by dispatches whose sizes are written here by `order` and read straight from here. Nothing that
 // makes bricks binds this store: a dispatch may not be read from a store that the same dispatch writes to.
-struct Plans { orders : array<u32, 12>, each : array<Plan> }
-const PLAN_OPEN = 1u;
-const PLAN_DROP = 2u;
-const PLAN_HIDDEN = 4u;
+struct Plans { orders : array<u32, 24>, each : array<u32> }
+const PLAN_WISH = 127u;
+const PLAN_OPEN = 256u;
+const PLAN_DROP = 512u;
+const PLAN_HIDDEN = 1024u;
+const PLAN_LET_GO = 2048u;      // of the field only
+const PLAN_FOOT = 4096u;
+const PLAN_READY = 8192u;       // it would open now if it had its children
+const PLAN_NEWS = 16384u;       // it opens, closes, or the skyline judges it another way
 
 @group(0) @binding(0) var<uniform> F : Frame;
 @group(0) @binding(1) var<storage, read_write> nodes : array<Node>;
@@ -22,6 +27,8 @@ const PLAN_HIDDEN = 4u;
 @group(0) @binding(5) var<storage, read_write> table : array<u32>;     // the chunks of each page, 8 for each, from chunks_from(F)
 @group(0) @binding(6) var<storage, read_write> lists : array<List>;    // the jobs of the bricks made, then of those split
 @group(0) @binding(7) var<storage, read_write> skyline : array<atomic<i32>>;
+// The same store for those who read what nobody is writing: an `atomicLoad` goes all the way to the memory for each number.
+@group(0) @binding(7) var<storage, read_write> skyline_done : array<i32>;
 @group(0) @binding(8) var<storage, read_write> sight : array<atomic<u32>>;     // when each brick was last on screen, by F.clock
 
 const AHEAD      = 1.05;        // ground is made this much before it is needed, beside what motion asks for
@@ -33,6 +40,33 @@ const KEEP_MOST  = 2.0;         // and ground out of view below this, at most, b
                                 // too coarse. At 6, turning round in a short store found ground behind the eye far too
                                 // coarse, and holes at rest. Where the store is short for good, it wants more room
 const SEEN_FIRST = 24u;         // buckets ground in view is served before ground out of view: 16 times its need
+
+// Will a walker ask for the ground here (feet.wgsl)? It looks down round the feet, and along the way for the next 0.8 s. Its
+// answers come from the field of the bricks whose children are drawn, so those bricks keep it.
+fn under_foot(centre: vec3f, half_: f32) -> bool {
+    let below = F.feet + F.down * max(0.0, dot(centre - F.feet, F.down));
+    let way = 0.8 * (F.course * F.arc * length(F.middle) - F.down * F.rise);
+    let along = dot(way, way);
+    let next = 0.03 * sqrt(along);      // how far it all moves until these fields are asked for
+    if (length(max(abs(below - centre) - half_, vec3f(0.0))) < 0.8 + next) { return true; }
+    let near_ = way * clamp(dot(centre, way) / max(along, 1e-6), 0.0, 1.0);
+    return length(max(abs(near_ - centre) - half_, vec3f(0.0))) < 0.2 + next;
+}
+
+// A place for the field of `e`, which is made again there. All it needs is kept: a brick with children has a parent that keeps
+// its field. `most` lists are free for this.
+fn again(e: u32, most: u32) {
+    let n = nodes[e];
+    let i = atomicAdd(&control.again, 1u);
+    if (i >= most) { return; }
+    let top = atomicSub(&control.fields, 1);
+    if (top <= 0) { atomicAdd(&control.fields, 1); lists[MOST_KIDS + MOST_SPLITS + i].job = Job(FIELDS, NONE, 0u, 0u, n.at, NONE); return; }     // into a place that is made anew after
+    let field = control.stacks[FAMILIES + u32(top - 1)];
+    let source = select(NONE, nodes[n.parent].field, n.parent != NONE);
+    lists[MOST_KIDS + MOST_SPLITS + i].job = Job(field, source, octant_of(n), n.level, n.at, e);
+    nodes[e].field = field;
+}
+fn octant_of(n: Node) -> u32 { return u32(n.at.x & 1) | (u32(n.at.y & 1) << 1u) | (u32(n.at.z & 1) << 2u); }
 
 fn roots_first(e: u32) -> vec3i {
     return vec3i(vec3u(e % 4u, (e / 4u) % 4u, e / 16u)) + ROOT_LOW;
@@ -61,22 +95,6 @@ fn init(@builtin(global_invocation_id) id: vec3u) {
     }
 }
 
-// The skyline: for each of 512 directions round the eye and 64 distances, how high the ground up to there
-// reaches, as a slope; and after that table another, of the ground that faces down. Of all ground in the store only an eighth can be seen; the rest lies behind a hill, or
-// below the horizon. It is kept much coarser. This only ranks what is made and never decides what is drawn, so
-// to be wrong here costs a little sharpness and nothing else.
-const WAYS = 512u;
-const RINGS = 64u;
-struct Bearing { way : f32, slope : f32, away : f32 }
-fn bearing(rel: vec3f) -> Bearing {
-    let up = normalize(-F.middle);
-    let side = beside(up);
-    // From a little above the eye, and more when it moves: what it is about to look over counts as seen.
-    let high = dot(rel, up) - 1.0 - 0.06 * length(F.speed);
-    let flat_ = vec2f(dot(rel, side[0]), dot(rel, side[1]));
-    let away = max(length(flat_), 1e-3);
-    return Bearing((atan2(flat_.y, flat_.x) / 6.2831853 + 0.5) * f32(WAYS), high / away, away);
-}
 // The highest slope a patch of ground reaches: at its near edge, its far edge or its middle. A ball around it
 // would count far too much level ground as seen.
 fn highest(page: Page, rel: vec3f) -> f32 {
@@ -86,42 +104,21 @@ fn highest(page: Page, rel: vec3f) -> f32 {
     let b = bearing(rel);
     return max(b.slope, max(bearing(rel + along).slope, bearing(rel - along).slope)) + 0.8 * page.uneven * page.reach / b.away;
 }
-fn ring_of(away: f32) -> u32 { return u32(clamp(log2(away) * 2.5 + 2.0, 0.0, f32(RINGS - 1u))); }
-const FINE = 65536.0;           // the table holds whole numbers
-
+// From "how high in this ring" to "how high in all nearer rings". A thread for each ring: one thread for a whole direction
+// waited for 512 numbers one after the other.
+const LOWEST = i32(-30.0 * FINE);
+var<workgroup> rings : array<i32, RINGS>;
 @compute @workgroup_size(64)
-fn raise(@builtin(global_invocation_id) id: vec3u) {
-    let n = nodes[id.x];
-    if ((n.state & BUILT) == 0u || (n.state & OPEN) != 0u || n.parent == NONE || (nodes[n.parent].state & OPEN) == 0u) { return; }
-    let page = pages[id.x];
-    if (page.count == 0u) { return; }
-    let b = bearing(from_eye(F, page.origin) + page.centre);
-    if (b.away < 2.0 * page.reach) { return; }
-    // The middle of the patch lies on the ground. To its sides the ground may be lower: something off for that.
-    // Ground that faces down has air under it: an arch, or a rock that leans out. One can look through there, so
-    // what stands in that direction at about that distance hides nothing.
-    let over = select(0u, WAYS * RINGS, dot(page.axis, normalize(-F.middle)) < -0.12);
-    let top = i32(clamp(b.slope - 0.3 * page.uneven * page.reach / b.away, -30.0, 30.0) * FINE);
-    let half_ = 0.4 * page.reach / b.away / 6.2831853 * f32(WAYS);
-    let ring = ring_of(b.away);
-    for (var w = i32(floor(b.way - half_)); w <= i32(floor(b.way + half_)); w++) {
-        atomicMax(&skyline[over + (u32(w) & (WAYS - 1u)) * RINGS + ring], top);
+fn skyline_out(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) r: u32) {
+    var airy = false;
+    for (var k = max(r, 3u) - 3u; k <= min(r + 3u, RINGS - 1u); k++) {
+        airy = airy || skyline_done[(WAYS + group.x) * RINGS + k] > i32(-31.0 * FINE);
     }
-}
-
-// From "how high in this ring" to "how high in all nearer rings".
-@compute @workgroup_size(1)
-fn skyline_out(@builtin(workgroup_id) group: vec3u) {
-    var most = i32(-30.0 * FINE);
-    for (var r = 0u; r < RINGS; r++) {
-        let own = atomicLoad(&skyline[group.x * RINGS + r]);
-        atomicStore(&skyline[group.x * RINGS + r], most);
-        var airy = false;
-        for (var k = max(r, 3u) - 3u; k <= min(r + 3u, RINGS - 1u); k++) {
-            airy = airy || atomicLoad(&skyline[(WAYS + group.x) * RINGS + k]) > i32(-31.0 * FINE);
-        }
-        if (!airy) { most = max(most, own); }
-    }
+    rings[r] = select(skyline_done[group.x * RINGS + r], LOWEST, airy);
+    workgroupBarrier();
+    var most = LOWEST;
+    for (var k = 0u; k < r; k++) { most = max(most, rings[k]); }
+    skyline_done[group.x * RINGS + r] = most;
 }
 
 // 1 for ground that can be seen, about a half for what soon may be, an eighth for what stays hidden.
@@ -133,7 +130,7 @@ fn in_the_open(rel: vec3f, reach: f32, top: f32) -> f32 {
     var lowest = 1 << 30u;
     let ring = ring_of(b.away - reach);
     for (var w = i32(floor(b.way - half_)); w <= i32(floor(b.way + half_)); w++) {
-        lowest = min(lowest, atomicLoad(&skyline[(u32(w) & (WAYS - 1u)) * RINGS + ring]));
+        lowest = min(lowest, skyline_done[(u32(w) & (WAYS - 1u)) * RINGS + ring]);
     }
     let below = f32(lowest) / FINE - top;
     if (below <= 0.0) { return 1.0; }
@@ -144,19 +141,40 @@ fn in_the_open(rel: vec3f, reach: f32, top: f32) -> f32 {
     return mix(mix(1.0, 0.5, clamp(seconds * 4.0, 0.0, 1.0)), 0.12, clamp(seconds * 0.5 - 0.1, 0.0, 1.0));
 }
 
+// How far a brick has come from its parent's looks to its own. The slide is a matter of distance: it starts where the family
+// opens and ends well before one of its members opens in turn. A family that came late slides in over time instead.
+fn slide_of(n: Node) -> f32 {
+    if (n.parent == NONE || (F.flags & NO_SLIDING) != 0u) { return 1.0; }
+    let parent = too_large(n.at >> vec3u(1u), n.level - 1u, vec3f(0.0), control.strain) * slope_allows(pages[n.parent], vec3f(0.0));
+    let far = clamp((parent - 1.0) / SLIDE_OVER, 0.0, 1.0);
+    let grown = clamp((F.time - n.born) * max(parent, 1.0) / LATE_SLIDE, 0.0, 1.0);
+    let slide = min(far * far * (3.0 - 2.0 * far), grown);
+    return select(slide, 1.0, slide > 0.995);
+}
+
 @compute @workgroup_size(64)
 fn choose(@builtin(global_invocation_id) id: vec3u) {
     let e = id.x;
     let n = nodes[e];
-    plans.each[e] = Plan(0u, 0u);
-    if ((n.state & BUILT) == 0u) { return; }
+    if ((n.state & BUILT) == 0u) { plans.each[e] = 0u; return; }
+    // From here on `n.slide` is where it stood in the last picture: what opens or closes goes by that.
+    let slide = slide_of(n);
+    if (slide != n.slide) { nodes[e].slide = slide; }
+
+    // From three places: here, there, and half way, so that passing by close is not missed.
+    let half_way = 0.5 * F.soon;
+    let large = vec3f(too_large(n.at, n.level, vec3f(0.0), control.strain), too_large(n.at, n.level, F.soon, control.strain),
+        too_large(n.at, n.level, half_way, control.strain));
+    // Most bricks have no children and look fine enough from everywhere. They want nothing, and their page is not read: all
+    // that follows only makes a need smaller.
+    if (n.kids == NONE && max(large.x, max(large.y, large.z)) * AHEAD <= 1.0) {
+        plans.each[e] = select(0u, PLAN_NEWS, (n.state & HIDDEN) != 0u);
+        return;
+    }
 
     let page = pages[e];
-    let now = too_large(n.at, n.level, vec3f(0.0), control.strain) * slope_allows(page, vec3f(0.0));
-    // The nearest of three places on the way there, so that passing by close is not missed.
-    let half_way = 0.5 * F.soon;
-    let soon = max(too_large(n.at, n.level, F.soon, control.strain) * slope_allows(page, F.soon),
-        too_large(n.at, n.level, half_way, control.strain) * slope_allows(page, half_way));
+    let now = large.x * slope_allows(page, vec3f(0.0));
+    let soon = max(large.y * slope_allows(page, F.soon), large.z * slope_allows(page, half_way));
     let h = cell_size(n.level);
     let centre = from_eye(F, corner_of(n.at, n.level)) + 8.0 * h;
     let reach = 13.9 * h;
@@ -197,14 +215,8 @@ fn choose(@builtin(global_invocation_id) id: vec3u) {
     }
     let can_split = n.level < DEEPEST && (n.state >> 8u) != 0u;
 
-    var kid_open = false;
-    var grandkids = false;
-    if (n.kids != NONE) {
-        for (var o = 0u; o < 8u; o++) {
-            kid_open = kid_open || (nodes[n.kids * 8u + o].state & OPEN) != 0u;
-            grandkids = grandkids || nodes[n.kids * 8u + o].kids != NONE;
-        }
-    }
+    let kid_open = n.kids != NONE && (n.kin & 0xffu) != 0u;
+    let grandkids = n.kids != NONE && (n.kin >> 8u) != 0u;
     let was_open = (n.state & OPEN) != 0u;
     var open = was_open;
     if (was_open) {
@@ -214,32 +226,45 @@ fn choose(@builtin(global_invocation_id) id: vec3u) {
     } else if (n.kids != NONE && now > 1.0 && need >= keep && n.slide >= 0.999) {
         open = n.parent == NONE || (nodes[n.parent].state & OPEN) != 0u;
     }
-    var flags = select(0u, PLAN_OPEN, open) | select(0u, PLAN_HIDDEN, need < before);
-    if (n.kids != NONE && !open && !was_open && need < keep) {
-        atomicAdd(&control.dropping, 1u);
-        if (!grandkids) { flags |= PLAN_DROP; }
+    let foot = under_foot(centre, 8.0 * h);
+    let hidden = need < before;
+    var plan = select(0u, PLAN_OPEN, open) | select(0u, PLAN_HIDDEN, hidden) | select(0u, PLAN_FOOT, foot)
+        | select(0u, PLAN_READY, now > 1.0 && n.slide >= 0.999 && !hidden)
+        | select(0u, PLAN_NEWS, open != was_open || hidden != ((n.state & HIDDEN) != 0u));
+    if (n.kids != NONE) {
+        let unwanted = !open && !was_open && need < keep;
+        if (unwanted) { atomicAdd(&control.dropping, 1u); }
+        // Its family goes, or its field comes back, or its field goes: never two of them. A place taken for the field of a brick that
+        // `retire` lets go in the same frame went straight to the next one, and two bricks were made into it at once: slabs of
+        // other ground stood in a meadow on the way of a fast flight.
+        if (unwanted && !grandkids) { plan |= PLAN_DROP; }
+        else if (n.field == NONE) { if (foot) { again(e, MOST_SPLITS); } }
+        else if (!grandkids && !foot) { plan |= PLAN_LET_GO; }
     }
 
-    var wish = 0u;
     // Only children that would be kept: with `keep` above 1, ground out of view was made and let go again in every frame.
     if (n.kids == NONE && can_split && need > max(1.0, keep)) {
         // Worst first, but what is in view before what is not: served by need alone, the ground on screen waited
         // until the store was full of ground behind the eye, and rocks came in for seconds.
         let bucket = min(63u, u32(log2(need) * 6.0) + select(0u, SEEN_FIRST, in_view));
         atomicAdd(&control.wish[bucket], 1u);
-        wish = bucket + 1u;
+        plan |= bucket + 1u;
     }
-    plans.each[e] = Plan(wish, flags);
+    plans.each[e] = plan;
 }
 
-@compute @workgroup_size(1)
-fn govern() {
+var<workgroup> wished : array<i32, 64>;
+@compute @workgroup_size(64)
+fn govern(@builtin(local_invocation_index) i: u32) {
+    // All at once: one thread waited for them one after the other.
+    wished[i] = i32(atomicLoad(&control.wish[i]));
+    workgroupBarrier();
+    if (i != 0u) { return; }
     var all = 0;
     var seen = 0;
-    for (var b = 0; b < 64; b++) {
-        let n = i32(atomicLoad(&control.wish[u32(b)]));
-        all += n;
-        if (u32(b) >= SEEN_FIRST) { seen += n; }
+    for (var b = 0u; b < 64u; b++) {
+        all += wished[b];
+        if (b >= SEEN_FIRST) { seen += wished[b]; }
     }
 
     // How full is the fullest store, counting what is waiting to be made and what is already on its way out?
@@ -266,13 +291,15 @@ fn govern() {
 
     // Half speed in the last four per cent while old off-screen trees are still peeling off one level a frame;
     // full speed once they are gone so settling finishes promptly.
-    let spare = max(0, min(atomicLoad(&control.families), min(atomicLoad(&control.fields), atomicLoad(&control.chunks) / 64)));
+    // A split may take two fields: its parent's, made again, and its own where a walker comes.
+    let spare = max(0, min(atomicLoad(&control.families), min(atomicLoad(&control.fields) / 2, atomicLoad(&control.chunks) / 64)));
+    atomicStore(&control.again, min(atomicLoad(&control.again), MOST_SPLITS));
     let pace = select(i32(F.budget), max(32, i32(F.budget) / 2), room < 0.04 && (control.keep < KEEP_MOST - 0.01 || dropping > 32));
     let budget = max(0, min(pace, spare));
     var bar = 64u;
     var left = budget;
     for (var b = 63; b >= 0; b--) {
-        let n = i32(atomicLoad(&control.wish[b]));
+        let n = wished[b];
         // An empty bucket changes nothing. It once set the places of the last one served to none, and a lone brick,
         // the last that waited, was never made.
         if (n > 0 && (bar == 64u || left > 0)) {
@@ -296,11 +323,17 @@ fn give_back(at: i32, base: u32, value: u32) {
 @compute @workgroup_size(64)
 fn retire(@builtin(global_invocation_id) id: vec3u) {
     let e = id.x;
-    if ((plans.each[e].next & PLAN_DROP) == 0u) { return; }
+    let plan = plans.each[e];
+    if ((plan & (PLAN_DROP | PLAN_LET_GO)) == 0u) { return; }
     let family = nodes[e].kids;
     // Not while one of them asks for children of its own, which it may where its parent counts as hidden and it
     // does not. Its place would be given away and filled in the same frame.
-    for (var o = 0u; o < 8u; o++) { if (plans.each[family * 8u + o].wish != 0u) { return; } }
+    for (var o = 0u; o < 8u; o++) { if ((plans.each[family * 8u + o] & PLAN_WISH) != 0u) { return; } }
+    if (nodes[e].field != NONE) {
+        give_back(atomicAdd(&control.fields, 1), FAMILIES, nodes[e].field);
+        nodes[e].field = NONE;
+    }
+    if ((plan & PLAN_DROP) == 0u) { return; }
     for (var o = 0u; o < 8u; o++) {
         let kid = family * 8u + o;
         let chunks = (pages[kid].count + CHUNK - 1u) / CHUNK;
@@ -308,38 +341,59 @@ fn retire(@builtin(global_invocation_id) id: vec3u) {
         pages[kid].count = 0u;
         nodes[kid].state = 0u;
     }
-    give_back(atomicAdd(&control.fields, 1), FAMILIES, nodes[e].field);
     give_back(atomicAdd(&control.families, 1), 0u, family);
     nodes[e].kids = NONE;
-    nodes[e].field = NONE;
 }
 
 @compute @workgroup_size(64)
 fn accept(@builtin(global_invocation_id) id: vec3u) {
     let e = id.x;
-    let wish = plans.each[e].wish;
+    let plan = plans.each[e];
+    let wish = plan & PLAN_WISH;
     if (wish == 0u || wish - 1u < control.bar) { return; }
     if (wish - 1u == control.bar && atomicSub(&control.left, 1) <= 0) { return; }
     let n = nodes[e];
     let family = control.stacks[u32(atomicSub(&control.families, 1) - 1)];
-    let field = control.stacks[FAMILIES + u32(atomicSub(&control.fields, 1) - 1)];
+    let turn = atomicAdd(&control.splits, 1u);
+    // Its field serves its children, made in this frame, from a place of its own behind theirs. It is kept only for a walker.
+    var field = FIELDS + MOST_KIDS + turn;
+    if ((plan & PLAN_FOOT) != 0u) {
+        field = control.stacks[FAMILIES + u32(atomicSub(&control.fields, 1) - 1)];
+        nodes[e].field = field;
+    }
     nodes[e].kids = family;
-    nodes[e].field = field;
-    let source = select(NONE, nodes[n.parent].field, n.parent != NONE);
-    let octant = u32(n.at.x & 1) | (u32(n.at.y & 1) << 1u) | (u32(n.at.z & 1) << 2u);
-    lists[MOST_KIDS + atomicAdd(&control.splits, 1u)].job = Job(field, source, octant, n.level, n.at, e);
+    nodes[e].kin = 0u;
+    // It is made from its parent's, which is made again where it was let go. Up to eight of a family split at once: the
+    // first one here sees to it. `resolve` then says where it lies.
+    if (n.parent != NONE && nodes[n.parent].field == NONE) {
+        let bit = 1i << ((e >> 3u) & 15u);
+        if ((atomicOr(&skyline[2u * WAYS * RINGS + (e >> 7u)], bit) & bit) == 0) { again(n.parent, 2u * MOST_SPLITS); }
+    }
+    // Those worth making get lists side by side: gather.wgsl fills them together.
+    let worth = (n.state >> 8u) & 255u;
+    var i = atomicAdd(&control.kids, countOneBits(worth));
+    lists[MOST_KIDS + turn].job = Job(field, NONE, octant_of(n), n.level, n.at, e);
+    lists[MOST_KIDS + turn].kids = i | (countOneBits(worth) << 16u);
     for (var o = 0u; o < 8u; o++) {
         let kid = family * 8u + o;
         let at = n.at * 2 + vec3i(vec3u(o & 1u, (o >> 1u) & 1u, o >> 2u));
         pages[kid].count = 0u;
         atomicStore(&sight[kid], atomicLoad(&sight[e]));
-        let worth = ((n.state >> (8u + o)) & 1u) != 0u;
-        nodes[kid] = Node(at, n.level + 1u, e, NONE, NONE, select(BUILT, 0u, worth), F.time, 0.0, 0u, 0u);
-        if (worth) {
-            let i = atomicAdd(&control.kids, 1u);
+        let made = ((worth >> o) & 1u) != 0u;
+        nodes[kid] = Node(at, n.level + 1u, e, NONE, NONE, select(BUILT, 0u, made), F.time, select(0.0, 1.0, (F.flags & NO_SLIDING) != 0u), 0u, 0u);
+        plans.each[kid] = 0u;       // it was of the brick that had this place before
+        if (made) {
             lists[i].job = Job(FIELDS + i, field, o, n.level + 1u, at, kid);
+            i++;
         }
     }
+}
+
+@compute @workgroup_size(64)
+fn resolve(@builtin(global_invocation_id) id: vec3u) {
+    if (id.x >= atomicLoad(&control.splits)) { return; }
+    let parent = nodes[lists[MOST_KIDS + id.x].job.node].parent;
+    if (parent != NONE) { lists[MOST_KIDS + id.x].job.source = nodes[parent].field; }
 }
 
 @compute @workgroup_size(1)
@@ -350,36 +404,43 @@ fn order() {
     plans.orders[3] = kids_now; plans.orders[4] = 1u; plans.orders[5] = 1u;
     plans.orders[6] = kids_now; plans.orders[7] = 1u; plans.orders[8] = 1u;
     plans.orders[9] = splits_now; plans.orders[10] = 1u; plans.orders[11] = 1u;
+    plans.orders[12] = min(atomicLoad(&control.again), 2u * MOST_SPLITS); plans.orders[13] = 1u; plans.orders[14] = 1u;
+    plans.orders[15] = 2u * splits_now; plans.orders[16] = 1u; plans.orders[17] = 1u;
+    plans.orders[18] = 2u * plans.orders[12]; plans.orders[19] = 1u; plans.orders[20] = 1u;
+    atomicStore(&control.again, 0u);
     control.made += splits_now;
     atomicStore(&control.dropping, 0u);
     for (var b = 0u; b < 64u; b++) { atomicStore(&control.wish[b], 0u); }
 }
 
-// Puts the plans into effect. The slide is a matter of distance: it starts where the family opens and ends
-// well before one of its members opens in turn. A family that came late slides in over time instead.
+// Puts the plans into effect, a family at a time. Only where there is news: written anew for every brick in every frame, it was
+// the second dearest step of choosing, and next to nothing had changed.
 @compute @workgroup_size(64)
 fn commit(@builtin(global_invocation_id) id: vec3u) {
-    let e = id.x;
-    let n = nodes[e];
-    if ((n.state & BUILT) == 0u) { return; }
-    var open = (plans.each[e].next & PLAN_OPEN) != 0u;
-    // Given its family in this frame (`accept` runs after `choose`), it opens now if `choose` would open it in the next:
-    // waiting a frame, a brick that came into view late was drawn at its old coarseness once more, while its children
-    // were ready. They come in looking like it, and slide. Its parent's plan, not its state, which this pass writes.
-    // Not below the skyline: kept coarse on purpose, it waits, and its children are judged by the skyline before they show.
-    if (!open && plans.each[e].wish != 0u && (plans.each[e].next & PLAN_HIDDEN) == 0u && n.kids != NONE && n.slide >= 0.999) {
-        let held = n.parent == NONE || (plans.each[n.parent].next & PLAN_OPEN) != 0u;
-        open = held && too_large(n.at, n.level, vec3f(0.0), control.strain) * slope_allows(pages[e], vec3f(0.0)) > 1.0;
+    let first = id.x * 8u;
+    var news = 0u;
+    for (var o = 0u; o < 8u; o++) { news |= plans.each[first + o]; }
+    if ((news & (PLAN_NEWS | PLAN_WISH | PLAN_DROP)) == 0u) { return; }
+    let parent = nodes[first].parent;       // of all eight. The roots lie in eights too, but have none
+    var kin = 0u;
+    for (var o = 0u; o < 8u; o++) {
+        let e = first + o;
+        let state = nodes[e].state;
+        if ((state & BUILT) == 0u) { continue; }
+        let plan = plans.each[e];
+        let kids = nodes[e].kids;
+        var open = (plan & PLAN_OPEN) != 0u;
+        // Given its family in this frame (`accept` runs after `choose`), it opens now if `choose` would open it in the next:
+        // waiting a frame, a brick that came into view late was drawn at its old coarseness once more, while its children
+        // were ready. They come in looking like it, and slide. Its parent's plan, not its state, which this pass writes.
+        // Not below the skyline: kept coarse on purpose, it waits, and its children are judged by the skyline before they show.
+        if (!open && (plan & PLAN_WISH) != 0u && (plan & PLAN_READY) != 0u && kids != NONE) {
+            open = parent == NONE || (plans.each[parent] & PLAN_OPEN) != 0u;
+        }
+        let next = (state & ~(OPEN | HIDDEN)) | select(0u, OPEN, open) | select(0u, HIDDEN, (plan & PLAN_HIDDEN) != 0u);
+        if (next != state) { nodes[e].state = next; }
+        kin |= (select(0u, 1u, open) | select(0u, 256u, kids != NONE)) << o;
     }
-    nodes[e].state = (n.state & ~(OPEN | HIDDEN)) | select(0u, OPEN, open)
-        | select(0u, HIDDEN, (plans.each[e].next & PLAN_HIDDEN) != 0u);
-    var slide = 1.0;
-    if (n.parent != NONE && (F.flags & NO_SLIDING) == 0u) {
-        let parent = too_large(n.at >> vec3u(1u), n.level - 1u, vec3f(0.0), control.strain) * slope_allows(pages[n.parent], vec3f(0.0));
-        let far = clamp((parent - 1.0) / SLIDE_OVER, 0.0, 1.0);
-        let grown = clamp((F.time - n.born) * max(parent, 1.0) / LATE_SLIDE, 0.0, 1.0);
-        slide = min(far * far * (3.0 - 2.0 * far), grown);
-        if (slide > 0.995) { slide = 1.0; }
-    }
-    nodes[e].slide = slide;
+    // What the parent must know of them, for `choose` and show.wgsl: read from eight records, that was as much as all the rest.
+    if (parent != NONE) { nodes[parent].kin = kin; }
 }

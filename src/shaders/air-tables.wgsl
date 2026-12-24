@@ -89,7 +89,7 @@ fn whole_sky(@builtin(global_invocation_id) id: vec3u) {
     for (var k = 0u; k < N / 2u; k++) {
         let d = over_sphere(k, N);
         let end = in_air(high, d.y).y;
-        let light = air_along(high, d.y, sun_mu, dot(d, sun), 0.0, end, 24u, NO_GLOW, 1).light;
+        let light = light_of(air_along(high, d.y, sun_mu, dot(d, sun), 0.0, end, 24u, NO_GLOW, 1), dot(d, sun));
         all_ += light;
         rising += light * (d.y - 0.5);
         sideways += light * d.x;

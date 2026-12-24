@@ -16,7 +16,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let hit = seen[id.y * u32(F.width) + id.x];
     if (hit.y == 0u) { return; }
     atomicAdd(&tally[0], 1u);
-    let page = owners[hit.x / CHUNK];
+    let page = owners[(hit.x & NUMBER) / CHUNK];
     let n = nodes[page];
     if ((n.state & HIDDEN) == 0u) { return; }
     atomicAdd(&tally[1], 1u);

@@ -13,7 +13,7 @@ const SOFT = 0.85;          // of the time between two pictures of the screen: a
 const PATIENCE = 40;        // frames before it gives up on every beat of a fast screen, or tries again
 const LONGEST = 13;         // ms: every second beat never waits longer than this for the ground
 const FEWEST = 32;          // families a frame: ground out of view still arrives
-const PER_FAMILY = 0.014;   // ms to make a family, measured on an RTX 3080, until the card says otherwise
+const PER_FAMILY = 0.006;   // ms to make a family, measured on an RTX 3080, until the card says otherwise
 const FOLLOW = 0.25;        // of the way to what it wants, each frame: smooth, but within a few frames
 const SETTLING = 90;        // frames of making before the timer's mean of it is believed: the first ones are slow
 
@@ -59,7 +59,7 @@ export class Governor {
         this.asked += ((waiting ? this.families : 0) - this.asked) * 0.06;
         if (making !== undefined && waiting) this.timed++;
         if (making !== undefined && making > 0.05 && this.asked >= FEWEST && this.timed > SETTLING) {
-            this.perFamily = Math.min(0.06, Math.max(0.004, making / this.asked));
+            this.perFamily = Math.min(0.06, Math.max(0.001, making / this.asked));
         }
         // With nothing waiting nothing was made: the whole frame is the rest of it. Kept up to date all the same, or
         // the first frame of new ground after a quiet spell would make all it may at once.

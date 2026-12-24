@@ -67,13 +67,15 @@ fn main(@builtin(global_invocation_id) place: vec3u) {
             let h = leaf.edge / 16.0;
             let q = (p - leaf.low) / h;
             let spot = Spot(corner_of(leaf.at, leaf.level), q * h);
-            let place = place_at(spot, h, land_at(spot), exact(leaf, p).w * h);
-            let bare = bare_of(place, spot, leaf.level);
-            let s = skin(slot - 1u, place, 0u, bare.x, q, hit.n, leaf.level, stone_on(slot - 1u, q, leaf.level));
+            let place = place_at(spot, h, altitude(spot) - exact(leaf, p).w * h);
+            let bare = bare_of(place, spot, land_at(spot), leaf.level);
+            let count = vec2u(lists[slot - 1u].near, lists[slot - 1u].far);
+            let all = select((vec2u(1u) << (count & vec2u(31u))) - 1u, vec2u(0xffffffffu), count > vec2u(31u));
+            let s = skin(slot - 1u, all, lie_of(place, 0u, bare.x, hit.n, leaf.level), q, hit.n, leaf.level, stone_on(slot - 1u, q, leaf.level));
             colour = s.colour;
             rough = s.rough;
             if (hit.slide < 1.0 && leaf.level > 0u) {
-                colour = mix(skin(slot - 1u, place, 1u, bare.y, q, hit.n, leaf.level - 1u, stone_on(slot - 1u, q, leaf.level - 1u)).colour, colour, hit.slide);
+                colour = mix(skin(slot - 1u, all, lie_of(place, 1u, bare.y, hit.n, leaf.level - 1u), q, hit.n, leaf.level - 1u, stone_on(slot - 1u, q, leaf.level - 1u)).colour, colour, hit.slide);
             }
         }
         light = vec4f(lit(colour, hit.n, rough, normalize(ray), normalize(p - F.middle)), F.deep / hit.t);

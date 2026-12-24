@@ -47,13 +47,15 @@ function travel(camera: Camera): Travel {
     return { r, up, rise, level, course: level > 1e-6 ? along(flat, 1 / level, flat, 0) : [0, 0, 0] };
 }
 /** Where the eye gets in so many seconds: round the world, not straight on. */
-function onward({ r, up, rise, course }: Travel, arc: number, seconds: number): Vec3 {
+function onward({ r, up, rise, course }: Travel, arc: number, seconds: number, to: Vec3 = [0, 0, 0]): Vec3 {
     const away = r + rise * seconds;
-    return along(up, Math.cos(arc * seconds) * away, course, Math.sin(arc * seconds) * away);
+    const high = Math.cos(arc * seconds) * away, on = Math.sin(arc * seconds) * away;
+    for (let k = 0; k < 3; k++) to[k] = up[k]! * high + course[k]! * on;
+    return to;
 }
 
 /** A point that was asked: how far the nearest rock is, below zero inside it, and the way out. */
-interface Probe { at: Vec3; out: Vec3; far: number }
+interface Probe { readonly at: Vec3; readonly out: Vec3; far: number }
 
 /** Makes a motion go outwards at least so fast. */
 function press(v: Vec3, out: Vec3, need: number): void {
@@ -71,7 +73,9 @@ export class Walker {
     nearest = Infinity;
     private from: Feet | null = null;
     private heights: Float32Array | null = null;
-    private probes: Probe[] = [];
+    /** Written over by every answer: one comes in each frame, and is gone through several times. So plain numbers there, too. */
+    private readonly probes: Probe[] = Array.from({ length: ALONG }, () => ({ at: [0, 0, 0], out: [0, 0, 0], far: 0 }));
+    private answered = false;
     /** Metres above the land at large, and how high that lies. */
     private high = 0;
     private land = NaN;
@@ -119,16 +123,19 @@ export class Walker {
         this.heights = heights;
         const { way } = from;
         if (!way) return;
-        this.probes = Array.from({ length: ALONG }, (_, i) => ({
-            at: onward(way, way.level / way.r > 1.5 ? 1.5 : way.level / way.r, SECONDS * (i / (ALONG - 1)) ** 1.5),
-            out: [probes[i * 4]!, probes[i * 4 + 1]!, probes[i * 4 + 2]!], far: probes[i * 4 + 3]!,
-        }));
+        const arc = Math.min(1.5, way.level / way.r);
+        this.probes.forEach((p, i) => {
+            onward(way, arc, SECONDS * (i / (ALONG - 1)) ** 1.5, p.at);
+            for (let k = 0; k < 3; k++) p.out[k] = probes[i * 4 + k]!;
+            p.far = probes[i * 4 + 3]!;
+        });
+        this.answered = true;
     }
 
     forget(): void {
         this.known = false;
         this.heights = null;
-        this.probes = [];
+        this.answered = false;
         this.clearance = this.nearest = Infinity;
         this.land = NaN;
     }
@@ -143,13 +150,15 @@ export class Walker {
 
     /** How far a place is from the nearest rock, and the way out; null where nothing was asked close enough. */
     private rock(place: Vec3): { far: number; out: Vec3 } | null {
-        let best: Probe | null = null, least = Infinity;
+        if (!this.answered) return null;
+        let best = this.probes[0]!, least = Infinity;
         for (const p of this.probes) {
-            const off = Math.hypot(...minus(place, p.at));
+            const x = place[0] - p.at[0], y = place[1] - p.at[1], z = place[2] - p.at[2];
+            const off = x * x + y * y + z * z;
             if (off < least) { least = off; best = p; }
         }
         // Rock near that point is as good as a plane for about as far as it is away.
-        if (!best || least > 3 + Math.abs(best.far)) return null;
+        if (Math.sqrt(least) > 3 + Math.abs(best.far)) return null;
         return { far: best.far + dot(best.out, minus(place, best.at)), out: best.out };
     }
 
@@ -192,7 +201,7 @@ export class Walker {
         const v = [...wish] as Vec3;
         let speed = Math.hypot(...v);
         // Top speed: at the ground 600 m/s, a hundred metres up a kilometre a second.
-        const most = this.probes.length > 0 || Math.hypot(...camera.eye) > TOP ? 600 + 5 * this.high : 50;
+        const most = this.answered || Math.hypot(...camera.eye) > TOP ? 600 + 5 * this.high : 50;
         if (speed > most) {
             for (let k = 0; k < 3; k++) v[k]! *= most / speed;
             speed = most;
@@ -236,13 +245,13 @@ export class Walker {
             const far = here ? here.far : t.r > TOP ? t.r - TOP : Infinity;
             if (Number.isFinite(far)) limit(here ? here.out : t.up, (floor - far) / (within > 0 ? within * 0.5 : BRAKE));
         }
-        for (const p of this.probes) {
-            const way = minus(p.at, eye);
-            const seconds = dot(way, v) / (speed * speed);
+        for (const p of this.answered ? this.probes : []) {
+            const x = p.at[0] - eye[0], y = p.at[1] - eye[1], z = p.at[2] - eye[2];
+            const seconds = (x * v[0] + y * v[1] + z * v[2]) / (speed * speed);
             if (seconds < 0.02 || (camera.walking && seconds > 0.4) || (within > 0 && seconds > within)) continue;
             const against = dot(p.out, v) < 0;
             // As seen from here the rock at that point is a plane this far away.
-            const plane = p.far - dot(p.out, way);
+            const plane = p.far - (p.out[0] * x + p.out[1] * y + p.out[2] * z);
             if (against && !camera.walking) limit(p.out, (floor - plane) / seconds);
             if (against && camera.walking) {
                 // Only walls stop a walker, and they push sideways. Slopes are for the feet.

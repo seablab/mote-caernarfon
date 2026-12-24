@@ -101,6 +101,13 @@ export class Panel {
         this.place();
     }
 
+    /** A few words above the numbers, for as long as the page is open. */
+    note(text: string): void {
+        const place = byId('card-note');
+        place.textContent = text;
+        place.hidden = text === '';
+    }
+
     /** Frames a second, in their corner. */
     rate(text: string): void {
         if (this.rateText.value !== text) this.rateText.value = text;

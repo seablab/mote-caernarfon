@@ -32,7 +32,7 @@ const server = await serve();
 try {
     const page = await openPage(`${server.url}bench.html`, { exactTimes: true });
     try {
-        await ready(page, 180);
+        await ready(page, 900);      // an M1 Max takes some 4 minutes
         const report = await page.evaluate<Report>('window.report');
         console.log(`${report.card}, ${report.size}, ${new Date().toLocaleDateString('sv-SE')}\n`);
         console.log('| View | Splats | Cut ms | Splat ms | M splats / ms | Shade ms |\n| --- | ---: | ---: | ---: | ---: | ---: |');

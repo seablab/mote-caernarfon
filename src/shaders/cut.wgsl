@@ -3,7 +3,8 @@
 
 @group(0) @binding(0) var<uniform> F : Frame;
 @group(0) @binding(1) var<storage, read> pages : array<Page>;
-@group(0) @binding(2) var<storage, read_write> drawing : Drawing;      // footprint in metres and slide of each page, then the batches
+@group(0) @binding(2) var<storage, read_write> drawing : Drawing;      // footprint in metres and slide of each page
+@group(0) @binding(3) var<storage, read_write> in_picture : InPicture;
 
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) id: vec3u) {
@@ -28,18 +29,15 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let footprint = F.radius * page.spacing * sqrt(f32(page.count) / f32(count));
     drawing.list[index] = vec2u(bitcast<u32>(footprint), bitcast<u32>(1.0));
 
-    let groups = (count + CHUNK - 1u) / CHUNK;
-    let first = F.pages + atomicAdd(&drawing.work.batches, groups);
-    for (var k = 0u; k < groups; k++) { drawing.list[first + k] = pack_batch(index, index * 4u + k, min(CHUNK, count - k * CHUNK)); }
+    in_picture.list[atomicAdd(&drawing.work.pages, 1u)] = pack_in_picture(index, count, page.reach);
     atomicAdd(&drawing.work.splats, count);
-    atomicAdd(&drawing.work.pages, 1u);
 }
 
-// One dimension of a dispatch stops at 65,535 groups, so the batches are laid out in rows of 256.
 @compute @workgroup_size(1)
 fn finish() {
-    drawing.work.x = 256u;
-    drawing.work.y = (atomicLoad(&drawing.work.batches) + 255u) / 256u;
-    drawing.work.z = 1u;
+    in_picture.count = atomicLoad(&drawing.work.pages);
+    in_picture.x = (in_picture.count + 63u) / 64u;
+    in_picture.y = 1u;
+    in_picture.z = 1u;
     drawing.work.hull_corners = 18u;
 }

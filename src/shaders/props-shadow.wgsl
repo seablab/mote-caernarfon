@@ -36,5 +36,5 @@ fn fs_shadow(in: ShadowOut) {
     if (c.hole > 0.5 && length(in.rel + c.offset) < 0.48 * OVERLAP * c.half_) { discard; }
     let px = vec2u(in.pos.xy);
     if (px.x >= SUN_SIZE || px.y >= SUN_SIZE) { return; }
-    atomicMax(&heights[c.room + px.y * SUN_SIZE + px.x], pack_height(in.z));
+    atomicMax(&heights[first_of(c.room) + px.y * SUN_SIZE + px.x], pack_height(in.z, c.room));
 }

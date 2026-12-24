@@ -64,8 +64,8 @@ the host makes about 60 GPU calls a frame, so the host language costs almost not
   WASM comes in later, for physics.
 - **Why not native:** in the one direct test found, Chrome matched native at this kind of work. A desktop app can ship
   the same code in Electron 46, now in beta. Native would add async compute and hardware ray tracing; nothing here needs them.
-- **Needs** Chrome or Edge 157 or newer with `atomic-vec2u-min-max`, `subgroups`, `shader-f16` and
-  `texture-formats-tier1`. Other browsers get a plain message. No slower second path is built.
+- **Needs** Chrome or Edge 157 or newer with `subgroups` and `texture-formats-tier1`. Other browsers get a plain message. No
+  slower second path is built. (`atomic-vec2u-min-max` was needed too until `nearest32.wgsl` drew the same picture without it.)
 
 ## How a frame works
 
@@ -87,6 +87,10 @@ planned: it is the largest pass, and the first place to look when time is short.
 | Light and shade | Charts drawn a few at a time; each pixel looks up sun, sky and bounce, and closes gaps (was: rays from a share of the splats, then one look-up a pixel) | 1.9 ms | 2.1 ms, 2.5 near rock, 3.5 to 3.8 while the sun is dragged | 2.5 ms, 4.0 dragged |
 | Filter | Splats blended at their true positions | none | 0.5 to 0.75 ms | 0.8 ms |
 | Upscale | 1440p to 4K, each sample placed at its splat's true position | 1.5 ms | not built | 1.5 ms |
+
+**After the performance pass (2026-12-22)** a frame at 1440 lines takes 4.6 ms standing at the start and 6.5 to 7.5 ms in
+flight, so every pass is inside the first budgets' sum of 8.3 ms again. The numbers of each pass are in
+[performance-pass.md](performance-pass.md); the table above is as it was after step 6.
 
 - **Nothing waits for the CPU.** Pages ask for their own children on the GPU.
 - **Field:** bricks of 16 cells, child = refine(parent) + gain x new detail, so an asteroid and an Earth cost the same for a

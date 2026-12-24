@@ -44,23 +44,39 @@ struct Frame {
     bounce  : f32,      // light thrown back by the ground, times what is true
     shift   : vec2f,    // the picture is moved by under a pixel each frame, for the upscaler: pixels
     chunks  : u32,      // the scene's chunks of 64 splats: where the second part of a shared store begins
+    // Of the charts, a bit for each: reading a record by its index costs as much as a sample of a picture.
+    tops_sure : u32,    // from above: it is there, and the eye within a fifth of its half from its middle
+    tops_new  : u32,    // from above: still coming in
+    suns_held : u32,    // the sun's: there is one, or one is still going out with none in its place
+    suns_new  : u32,    // still coming in, or going out
+    suns_two  : u32,    // the one before is still there, going out
+    suns_gone : u32,    // and that one alone counts
+    suns_apart : u32,   // it lies so far off the next smaller one that some places are near the rim of both (`are_apart`, sun.wgsl)
+    suns_hollow : u32,  // its middle was left out for a smaller chart
+    suns_were_hollow : u32,     // the same of the one before
+    suns_due  : u32,    // drawn anew in this frame
+    tops_due  : u32,
+    sun_quick : f32,    // how much the sun is being dragged, 0 to 1. 0 while it stands or only the day goes by
+    tops_right : vec3f, // the axes the charts from above are drawn along: the same for all of them until the eye has flown
     dem_mode : f32,     // 0 = stock procedural planet, 1 = real-world Caernarfon EPSG:27700 DEM patch
+    tops_up   : vec3f,  // five kilometres. One drawn before that leans a little against them (`on_top`, dome.wgsl)
+    dem_half : f32,     // half-width of DEM patch, metres
+    tops_towards : vec3f,
+    era_forest : f32,   // 0..1 live era woodland cover weight
     dem_origin_at : vec3i,      // DEM patch centre on planet surface (alt=0), in steps of 1/256 m
-    dem_half : f32,             // half-width of DEM patch, metres
-    dem_origin_rest : vec3f,    // sub-step rest of DEM patch centre, metres
-    era_forest : f32,           // 0..1 live era woodland cover weight
-    dem_east : vec3f,           // unit vector along BNG +Easting on planet sphere
     era_pasture : f32,          // 0..1 live era cleared agricultural pasture weight
-    dem_north : vec3f,          // unit vector along BNG +Northing on planet sphere
+    dem_origin_rest : vec3f,    // sub-step rest of DEM patch centre, metres
     era_urban : f32,            // 0..1 live era urban town & road footprint weight
-    dem_up : vec3f,             // unit vector along DEM patch zenith
+    dem_east : vec3f,           // unit vector along BNG +Easting on planet sphere
     era_industrial : f32,       // 0..1 live era industrial slate quay & Dinorwig quarry scar weight
-    lidar_min_m : vec2f,        // SW corner of nested 1m Wales LiDAR patch relative to DEM centre, metres
+    dem_north : vec3f,          // unit vector along BNG +Northing on planet sphere
     lidar_size_m : f32,         // side length of 1m LiDAR square (2048 m), 0 if disabled
+    dem_up : vec3f,             // unit vector along DEM patch zenith
     era_ortho : f32,
-    earth_trig : vec4f,         // (sinLat0, cosLat0, sinLon0, cosLon0) anchoring Whole-Planet Earth to dem_up
+    lidar_min_m : vec2f,        // SW corner of nested 1m Wales LiDAR patch relative to DEM centre, metres
     ao : f32,                   // screen-space visibility bitmask occlusion strength, times what is usual
     bloom : f32,                // dual-lobe highlight glow strength, times what is usual
+    earth_trig : vec4f,         // (sinLat0, cosLat0, sinLon0, cosLon0) anchoring Whole-Planet Earth to dem_up
 }
 
 // Where the view's axis meets the picture, in pixels from its corner: the middle, moved by this frame's shift
@@ -80,6 +96,7 @@ const NO_SHADOWS       = 512u;
 
 // Splats are stored in chunks of 64. A splat's number is its chunk times 64 plus its place there.
 const CHUNK = 64u;
+const NUMBER = 0x7fffffffu;     // a splat's number in the picture, without the mark nearest32.wgsl puts on it
 
 // No pass binds more than eight storage buffers, which every card offers, so things that are read together share a
 // store, each in a part of its own that starts at a fixed place. Where it lies by splat or chunk comes first, so the
@@ -197,6 +214,12 @@ struct WorkRead {
 // batches to draw, from F.pages. The splat pass and the hull are dispatched and drawn from `Work` itself.
 struct Drawing { work : Work, list : array<vec2u> }
 struct DrawingRead { work : WorkRead, list : array<vec2u> }
+
+// The pages in the picture, before those behind the hull are left out (behind.wgsl): each a page in 22 bits, above it the
+// number of its splats to draw, less one; and how far from the page's middle the middles of its splats lie at most, metres.
+// The pass that goes through them is dispatched from the head.
+struct InPicture { x : u32, y : u32, z : u32, count : u32, list : array<vec2u> }
+fn pack_in_picture(page: u32, count: u32, reach: f32) -> vec2u { return vec2u(page | ((count - 1u) << 22u), bitcast<u32>(reach)); }
 
 // A batch is a page, and a chunk with the number of its splats to draw (less one) above it.
 fn pack_batch(page: u32, chunk: u32, live: u32) -> vec2u { return vec2u(page, chunk | ((live - 1u) << 24u)); }

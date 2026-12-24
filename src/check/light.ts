@@ -8,6 +8,7 @@ import type { Renderer } from '../gpu/frame.ts';
 import { bind, computeProgram } from '../gpu/programs.ts';
 import { Day } from '../world/day.ts';
 import type { Ground } from '../world/ground.ts';
+import { wholeNodes } from './again.ts';
 
 export interface Tools {
     gpu: Gpu; renderer: Renderer; ground: Ground; camera: Camera;
@@ -23,10 +24,10 @@ export interface Tools {
 }
 
 const APART = 8;        // check-shade.wgsl
-const PLACE: Vec3 = [0.2, 0.6, -0.8];
+export const PLACE: Vec3 = [0.2, 0.6, -0.8];
 
 /** Points on the ground, and what they see of the sun and the sky. */
-class Followed {
+export class Followed {
     private readonly t: Tools;
     private readonly points: GPUBuffer;
     private readonly answers: GPUBuffer;
@@ -37,7 +38,7 @@ class Followed {
         this.programs = programs;
         const count = Math.floor(t.renderer.width / APART) * Math.floor(t.renderer.height / APART);
         const { STORAGE, COPY_SRC, COPY_DST } = GPUBufferUsage;
-        this.points = t.gpu.device.createBuffer({ size: count * 48, usage: STORAGE });
+        this.points = t.gpu.device.createBuffer({ size: count * 48, usage: STORAGE | COPY_SRC });
         this.answers = t.gpu.device.createBuffer({ size: count * 16, usage: STORAGE | COPY_SRC | COPY_DST });
     }
 
@@ -47,10 +48,15 @@ class Followed {
             make('remember'), make('ask'), make('march_there'), make('march_all'), make('buried'), make('lit_at'), make('specks'),
         ]);
         const f = new Followed(t, { remember, ask, march_there, march_all, buried, lit_at, specks });
-        const { renderer } = t;
-        f.run('remember', [renderer.uniform, ...Array<null>(9).fill(null), renderer.smoothed!.createView(), renderer.offsets!.createView(), f.points],
-            Math.ceil(renderer.width / APART / 8), Math.ceil(renderer.height / APART / 8));
+        f.remember();
         return f;
+    }
+
+    /** Takes the points from the picture as it is now. */
+    remember(): void {
+        const { renderer } = this.t;
+        this.run('remember', [renderer.uniform, ...Array<null>(9).fill(null), renderer.smoothed!.createView(), renderer.offsets!.createView(), this.points],
+            Math.ceil(renderer.width / APART / 8), Math.ceil(renderer.height / APART / 8));
     }
 
     private run(name: keyof Followed['programs'], things: (GPUBuffer | GPUTextureView | GPUSampler | null)[], x: number, y = 1): void {
@@ -66,24 +72,28 @@ class Followed {
 
     /** Four numbers a point: how much of the sun is free, the same by a ray, the share of sky, the same by rays. -1: no ground. */
     async ask(ray = false): Promise<Float32Array> {
-        const { renderer, ground, read } = this.t;
-        const { nodes, field } = ground.ground!;
+        const { gpu, renderer, ground, read } = this.t;
         const size = Math.ceil(this.points.size / 48 / 64);
-        this.run('ask', [renderer.uniform, null, null, ...renderer.charts.looks, null, null, this.points, this.answers], size);
-        if (ray) this.run('march_there', [renderer.uniform, nodes, field, ...Array<null>(9).fill(null), this.points, this.answers], size);
+        this.run('ask', [renderer.uniform, null, null, ...renderer.charts.looks, null, null, this.points, this.answers, null, renderer.charts.rows], size);
+        if (ray) {
+            const nodes = await wholeNodes(gpu, ground);
+            this.run('march_there', [renderer.uniform, nodes, ground.ground!.field, ...Array<null>(9).fill(null), this.points, this.answers], size);
+            nodes.destroy();
+        }
         return new Float32Array(await read(this.answers));
     }
 
     /** Share of sky by charts and by rays, for one point in eight. */
     async sky(): Promise<[number, number][]> {
         const { gpu, renderer, ground, idle } = this.t;
-        const { nodes, field } = ground.ground!;
+        const nodes = await wholeNodes(gpu, ground), { field } = ground.ground!;
         const part = gpu.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
         for (let k = 0; k < 6; k++) {       // in parts, or the whole computer would wait for one long pass
             gpu.device.queue.writeBuffer(part, 0, new Uint32Array([k, 0, 0, 0]));
             this.run('march_all', [renderer.uniform, nodes, field, ...Array<null>(9).fill(null), this.points, this.answers, part], Math.ceil(this.points.size / 48 / 512));
             await idle();
         }
+        nodes.destroy();
         const a = await this.ask();
         const pairs: [number, number][] = [];
         for (let i = 0; i < a.length; i += 32) if (a[i]! >= 0) pairs.push([a[i + 2]!, a[i + 3]!]);
@@ -94,7 +104,8 @@ class Followed {
      *  over it, how far the ground there faces up, the share of sky. -1: no ground. */
     async buried(): Promise<Float32Array> {
         const { renderer, read } = this.t;
-        this.run('buried', [renderer.uniform, null, null, ...renderer.charts.looks, null, null, this.points, this.answers], Math.ceil(this.points.size / 48 / 64));
+        this.run('buried', [renderer.uniform, null, null, ...renderer.charts.looks, null, null, this.points, this.answers, null, renderer.charts.rows],
+            Math.ceil(this.points.size / 48 / 64));
         return new Float32Array(await read(this.answers));
     }
 
@@ -102,7 +113,7 @@ class Followed {
     async litAt(): Promise<Float32Array> {
         const { renderer, read } = this.t;
         const [charts, depths, tiles, , , level, nearer] = renderer.charts.looks;
-        this.run('lit_at', [renderer.uniform, null, null, charts!, depths!, tiles!, null, null, level!, nearer!, renderer.smoothed!.createView(), null, this.points, this.answers],
+        this.run('lit_at', [renderer.uniform, null, null, charts!, depths!, tiles!, null, null, level!, nearer!, renderer.smoothed!.createView(), null, this.points, this.answers, null, renderer.charts.rows],
             Math.ceil(this.points.size / 48 / 64));
         return new Float32Array(await read(this.answers));
     }
@@ -110,7 +121,7 @@ class Followed {
     /** How many tiles of 4 x 4 pixels inside `box` (`x0, y0, x1, y1`) hold a speck of sun where a ray says none arrives. */
     async specks(box?: [number, number, number, number]): Promise<number> {
         const { gpu, renderer, ground, read } = this.t;
-        const { nodes, field } = ground.ground!;
+        const nodes = await wholeNodes(gpu, ground), { field } = ground.ground!;
         const rect = box ?? [20, 20, Math.floor(renderer.width * 0.88), renderer.height - 20];
         const part = gpu.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
         gpu.device.queue.writeBuffer(part, 0, new Uint32Array(rect));
@@ -118,13 +129,26 @@ class Followed {
         encoder.clearBuffer(this.answers);
         gpu.device.queue.submit([encoder.finish()]);
         const [charts, depths, tiles, , , level, nearer] = renderer.charts.looks;
-        this.run('specks', [renderer.uniform, nodes, field, charts!, depths!, tiles!, null, null, level!, nearer!, renderer.smoothed!.createView(), renderer.offsets!.createView(), null, this.answers, part],
+        this.run('specks', [renderer.uniform, nodes, field, charts!, depths!, tiles!, null, null, level!, nearer!, renderer.smoothed!.createView(), renderer.offsets!.createView(), null, this.answers, part, renderer.charts.rows],
             Math.ceil((rect[2]! - rect[0]!) / 8), Math.ceil((rect[3]! - rect[1]!) / 8));
         const a = new Float32Array(await read(this.answers));
         part.destroy();
+        nodes.destroy();
         let count = 0;
         for (let i = 0; i < a.length; i += 4) if (a[i]! > 0.5) count++;
         return count;
+    }
+
+    /** How far each point faces the sun, or -1 where there is none. */
+    async facing(sun: Vec3): Promise<Float32Array> {
+        const raw = await this.t.read(this.points);
+        const u32 = new Uint32Array(raw), f32 = new Float32Array(raw);
+        const out = new Float32Array(raw.byteLength / 48);
+        for (let k = 0; k < out.length; k++) {
+            const b = k * 12;       // check-shade.wgsl `Point`: there at word 3, the normal at words 8 to 10
+            out[k] = u32[b + 3] ? f32[b + 8]! * sun[0] + f32[b + 9]! * sun[1] + f32[b + 10]! * sun[2] : -1;
+        }
+        return out;
     }
 
     destroy(): void { this.points.destroy(); this.answers.destroy(); }
@@ -138,7 +162,7 @@ function apart(a: Float32Array, b: Float32Array, k: number): number[] {
 }
 const at = (sorted: number[], share: number): number => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))] ?? NaN;
 const sum = (a: number[]): number => a.reduce((x, y) => x + y, 0);
-const percent = (v: number, digits = 1): string => `${(100 * v).toFixed(digits)} %`;
+export const percent = (v: number, digits = 1): string => `${(100 * v).toFixed(digits)} %`;
 
 export async function lightChecks(t: Tools): Promise<void> {
     const { renderer, camera, check, must, settle, stand, idle } = t;
@@ -680,6 +704,65 @@ export async function lightChecks(t: Tools): Promise<void> {
             // What is left is mostly the sky's change of detail: a stone that goes from one chart into the next, coarser one.
             const mean = (d: number[]): number => d.reduce((x, y) => x + y, 0) / d.length;
             must(whole.length > 10000 && mean(back) < 0.01 && at(back, 0.99) < 0.12 && mean(backSky) < 0.015 && at(backSky, 0.99) < 0.12, report);
+            return report;
+        });
+    }
+
+    // A shadow that comes and goes again while the eye moves on: the sun on a point goes one way by `FLASH` or more and
+    // comes back within a quarter of a second. Charts are drawn anew while the eye moves, and each comes in over a few
+    // frames, so what one changes may come in, never come and go. The ground is held, so only the light is judged (with
+    // the ground live the points remembered at the start lie on coarser ground than the one being made). Weighed as the
+    // eye sees it: the sun is multiplied by how far the ground faces it, and only points that face it by `SEEN` count.
+    // Before, a chart drawn anew spoke for places at its rim, where it holds only the bricks that fit in it whole: 33 such
+    // points flashed flying fast; see `sure_of` in sun.wgsl.
+    {
+        const FLASH = 0.3, WINDOW = 15, FRAMES = 240, SEEN = 0.25, MOST = 8;
+        const flashCases = [['walking', 1.7, 4, 16.5, 0.5], ['flying low', 6, 12, 17, 0.5], ['flying fast', 25, 60, 17, 0.5],
+            ['into the sun', 6, 12, 17, 3.5], ['flying high', 300, 150, 17, 0.5]] as const;
+        await check('Shadows do not flash while the eye moves', async () => {
+            renderer.resize(2560, 1440);
+            const said: string[] = [];
+            let worst = 0;
+            for (const [name, above, speed, hours, side] of flashCases) {
+                camera.heading = [0, 0, 1];
+                await stand(PLACE, above, side, -0.25);
+                look.sun = new Day(PLACE, hours).sun;
+                await settle();
+                await frames(40);
+                const f = await Followed.here(t);
+                const nl = await f.facing(look.sun);
+                const { prepare } = t.ground;
+                t.ground.prepare = undefined;
+                const series: Float32Array[] = [];
+                for (let i = 0; i < FRAMES; i++) {
+                    camera.eye = camera.eye.map((v, k) => v + camera.heading[k]! * speed / 60) as Vec3;
+                    await frames(1);
+                    const a = await f.ask();
+                    const s = new Float32Array(a.length / 4);
+                    for (let k = 0; k < s.length; k++) s[k] = a[k * 4]!;
+                    series.push(s);
+                }
+                t.ground.prepare = prepare;
+                f.destroy();
+                let followed = 0, lit = 0, dark = 0;
+                for (let k = 0; k < nl.length; k++) {
+                    if (nl[k]! < SEEN || series.some((s) => s[k]! < 0)) continue;
+                    followed++;
+                    for (let i = 1; i < FRAMES - 1; i++) {
+                        let loB = 1, loA = 1, hiB = 0, hiA = 0;
+                        for (let j = Math.max(0, i - WINDOW); j <= i; j++) { loB = Math.min(loB, series[j]![k]!); hiB = Math.max(hiB, series[j]![k]!); }
+                        for (let j = i; j <= Math.min(FRAMES - 1, i + WINDOW); j++) { loA = Math.min(loA, series[j]![k]!); hiA = Math.max(hiA, series[j]![k]!); }
+                        const v = series[i]![k]!;
+                        if (v - Math.max(loB, loA) >= FLASH) { lit++; break; }
+                        if (Math.min(hiB, hiA) - v >= FLASH) { dark++; break; }
+                    }
+                }
+                worst = Math.max(worst, lit + dark);
+                said.push(`${name}: ${lit + dark} of ${followed} points (${lit} lit, ${dark} dark)`);
+                must(followed > 10000, `${name}: only ${followed} points face the sun, the check proves nothing`);
+            }
+            const report = `shadows that come and go within a quarter of a second, ${said.join('; ')}`;
+            must(worst <= MOST, report);
             return report;
         });
     }

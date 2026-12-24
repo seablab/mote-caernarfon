@@ -345,9 +345,10 @@ export class InstancedPropRenderer {
         picture: GPUTexture,
         chartLooks: readonly (GPUBuffer | GPUTextureView | GPUSampler)[],
         airLooks: readonly GPUTextureView[],
+        sunRows: GPUTextureView,
     ): void {
         if (this.batches.length === 0 || !this.pipeline) return;
-        this.frameGroup ??= bind(this.gpu, this.pipeline, uniform, picture.createView(), ...chartLooks, ...airLooks);
+        this.frameGroup ??= bind(this.gpu, this.pipeline, uniform, picture.createView(), ...chartLooks, ...airLooks, sunRows);
 
         pass.setPipeline(this.pipeline);
         pass.setBindGroup(0, this.frameGroup);

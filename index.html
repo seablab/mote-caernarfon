@@ -31,7 +31,7 @@
     "description": "A WebGPU engine that draws whole worlds as Gaussian splats made straight from a density field, with no training, from orbit down to a pebble.",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Windows, macOS, Linux, ChromeOS",
-    "browserRequirements": "Desktop Chrome or Edge 157 or newer with WebGPU (atomic-vec2u-min-max, subgroups, texture-formats-tier1, float32-filterable and 25 KiB of workgroup storage)",
+    "browserRequirements": "Desktop Chrome or Edge 157 or newer with WebGPU (subgroups, texture-formats-tier1, float32-filterable and 25 KiB of workgroup storage)",
     "image": "https://mote.gs/og.jpg",
     "screenshot": "https://mote.gs/og.jpg",
     "isAccessibleForFree": true,
@@ -170,6 +170,7 @@ tr.apart + tr > * { padding-block-start: 1px; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
 kbd { font: inherit; color: var(--quiet); }
 #help { margin: 12px 0 0; color: var(--quiet); }
+#card-note { margin: 8px 0 4px; color: var(--mark); }
 /* Frames a second, as plain text in a corner. A switch on the panel (V) shows or hides it. */
 #rate {
     position: fixed; inset-block-end: 12px; inset-inline-end: 14px; pointer-events: none;
@@ -249,6 +250,7 @@ html:not(.js) #loading, html:not(.js) #panel, html:not(.js) #view { display: non
             </div>
         </div>
         <div id="panel-body">
+            <p id="card-note" hidden></p>
             <table>
                 <caption class="visually-hidden">Readouts</caption>
                 <tbody id="rows"></tbody>

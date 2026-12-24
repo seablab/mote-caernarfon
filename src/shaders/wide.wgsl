@@ -1,6 +1,7 @@
+//! uses nearest
 // WHY: splats many pixels wide, drawn by the triangle hardware instead of a loop. They appear when ground is
-// close and still coarse. Each is a square around the disc; the pixels inside write to the same 64-bit
-// picture as all others, so the nearest still wins.
+// close and still coarse. Each is a square around the disc; the pixels inside write to the same
+// picture as all others (`offer`), so the nearest still wins.
 
 struct Wide { corners : u32, count : u32, first : u32, base : u32, ids : array<u32> }
 
@@ -11,7 +12,7 @@ struct Wide { corners : u32, count : u32, first : u32, base : u32, ids : array<u
 @group(0) @binding(4) var<storage, read> place : array<u32>;          // and the parent's look, from elder_from(F)
 @group(0) @binding(5) var<storage, read> look : array<vec2u>;
 @group(0) @binding(6) var<storage, read> wide : Wide;
-@group(0) @binding(7) var<storage, read_write> seen : array<atomic<vec2u>>;
+@group(0) @binding(7) var<storage, read_write> seen : array<Pixel>;
 @group(0) @binding(8) var hull : texture_depth_2d;
 
 struct Disc {
@@ -61,12 +62,15 @@ fn corner(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Dis
     return out;
 }
 
+// At a triangle's edge the card also runs pixels outside it, whose writes are thrown away. They cover nothing and leave
+// at once: in nearest32.wgsl one would try for ever to put its number in, and hang the card.
 @fragment
-fn show(in: Disc) {
+fn show(in: Disc, @builtin(sample_mask) covered: u32) {
+    if (covered == 0u) { return; }
     let ray = F.ahead + (F.right * (in.at.x - axis_of(F).x) + F.up * (axis_of(F).y - in.at.y)) / F.focal;
     let t = meet_splat(in.rel, in.normal, in.bend, in.radius, ray);
     if (t < F.near) { return; }
     let p = vec2u(in.at.xy);
     if (textureLoad(hull, p, 0) * t > F.near) { return; }
-    atomicStoreMax(&seen[p.y * u32(F.width) + p.x], vec2u(in.id, bitcast<u32>(1.0 / t)));
+    offer(p.y * u32(F.width) + p.x, in.id, 1.0 / t);
 }

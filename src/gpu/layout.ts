@@ -38,15 +38,22 @@ export function structLayout(wgsl: string, name: string): Layout {
     return { name, size: up(end, widest), fields };
 }
 
+/** Where the fields of a struct lie, in words from its start. */
+export const wordsOf = (layout: Layout): Readonly<Record<string, number>> => Object.fromEntries(Object.entries(layout.fields).map(([name, f]) => [name, f.offset / 4]));
+
 /** One or more records of the same struct, in memory, ready to upload. */
 export class Records {
     readonly bytes: ArrayBuffer;
     readonly layout: Layout;
-    private readonly f32: Float32Array;
-    private readonly u32: Uint32Array;
+    /** The same memory as numbers, for those who write hundreds of fields a frame: by name each takes a look-up. */
+    readonly f32: Float32Array;
+    readonly u32: Uint32Array;
+    /** From the start of one record to the next. */
+    readonly words: number;
 
     constructor(layout: Layout, count = 1) {
         this.layout = layout;
+        this.words = layout.size / 4;
         this.bytes = new ArrayBuffer(layout.size * count);
         this.f32 = new Float32Array(this.bytes);
         this.u32 = new Uint32Array(this.bytes);
@@ -55,10 +62,11 @@ export class Records {
     set(field: string, value: number | readonly number[], index = 0): void {
         const f = this.layout.fields[field];
         if (!f) throw new Error(`struct ${this.layout.name} has no field ${field}`);
-        const values = typeof value === 'number' ? [value] : value;
-        if (values.length !== f.words) throw new Error(`${this.layout.name}.${field} takes ${f.words} numbers, got ${values.length}`);
+        const words = typeof value === 'number' ? 1 : value.length;
+        if (words !== f.words) throw new Error(`${this.layout.name}.${field} takes ${f.words} numbers, got ${words}`);
         const at = (index * this.layout.size + f.offset) / 4;
         const view = f.whole ? this.u32 : this.f32;
-        for (let i = 0; i < values.length; i++) view[at + i] = values[i]!;
+        if (typeof value === 'number') view[at] = value;
+        else for (let i = 0; i < words; i++) view[at + i] = value[i]!;
     }
 }

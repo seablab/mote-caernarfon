@@ -12,7 +12,7 @@
 import type { Vec3, View } from '../camera.ts';
 import type { Gpu } from './device.ts';
 import { Records, structLayout } from './layout.ts';
-import { bind, computeProgram, shaderModule, shaderText } from './programs.ts';
+import { bind, computeProgram, drawProgram, shaderText } from './programs.ts';
 
 export const UPSCALE_RESET = 1;
 export const UPSCALE_SHOW_AGE = 2;
@@ -82,14 +82,9 @@ export class Upscaler {
 
     async load(): Promise<void> {
         if (this.program) return;
-        const module = await shaderModule(this.gpu, 'sharpen');
         [this.program, this.shower] = await Promise.all([
             computeProgram(this.gpu, 'upscale'),
-            this.gpu.device.createRenderPipelineAsync({
-                label: 'sharpen', layout: 'auto',
-                vertex: { module, entryPoint: 'corner' },
-                fragment: { module, entryPoint: 'show', targets: [{ format: this.format }] },
-            }),
+            drawProgram(this.gpu, 'sharpen', [], (module) => ({ fragment: { module, entryPoint: 'show', targets: [{ format: this.format }] } })),
         ]);
     }
 

@@ -4,11 +4,11 @@
  * while the picture runs.
  *
  * Address options:
- *  - ?world=caernarfon (default: real-terrain Caernarfon & Segontium 3-Era Temporal Twin)
+ *  - ?world=caernarfon (default: real-terrain Caernarfon & Segontium 4-Era Temporal Twin)
  *  - ?world=procedural (stock mote.gs procedural Earth + 4 procedural scenarios)
- *  - ?era=roman_200ad | medieval_1315ad | modern_1890_2026
+ *  - ?era=roman_200ad | medieval_1315ad | victorian_1890 | modern_2026
  *  - ?bookmark=walk_castle | walk_segontium | walk_seiont | castle | segontium | snowdonia
- *  - ?scene=marbles, ?height=720, ?room=2, ?fresh=1
+ *  - ?scene=marbles, ?splats=20, ?height=720, ?room=2, ?atomics=32, ?fresh=1
  */
 import { Camera, type Vec3 } from './camera.ts';
 import { bngToPlanetWorld, planetWorldToBng } from './gis/bng.ts';
@@ -118,7 +118,10 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<Sta
 
     // The store's size is a setting: more room on the card, more ground held at full detail. A buffer may be 2 GB at most.
     const share = Math.min(number('room', ROOM_SHARE), largestRoom(gpu.device.limits));
-    const scene: Ground = await buildGround(gpu, roomOf(share), gis ?? undefined);
+    // The programs of the frame are asked for first: the shading takes longest to compile. Then comes the ground's store. The
+    // charts themselves come last, in `setScene`: the check that the card has room for the store must not see them.
+    const frame = renderer.prepare(false);
+    const [scene]: [Ground, void, void] = await Promise.all([buildGround(gpu, roomOf(share), false, gis ?? undefined), renderer.prepare(true), frame]);
     renderer.setGis(gis);
     await renderer.setScene(scene);
     camera.round = true;
@@ -433,7 +436,9 @@ async function ground(gpu: Gpu, renderer: Renderer, camera: Camera): Promise<Sta
     const governor = new Governor(MOST_FAMILIES);
     let governed = true;
     renderer.timer.onWhole = (ms) => {
-        if (governed) governor.hear(ms, MOST_FAMILIES, scene.stats.waiting > 0, renderer.drawn.late / Math.max(1, renderer.drawn.pages), renderer.timer.mean.get('build'));
+        // Each pass is timed only while the readouts are shown. What was measured last says nothing of the ground made since.
+        const making = renderer.watch ? renderer.timer.mean.get('build') : undefined;
+        if (governed) governor.hear(ms, MOST_FAMILIES, scene.stats.waiting > 0, renderer.drawn.late / Math.max(1, renderer.drawn.pages), making);
         renderer.share = governed ? governor.families / MOST_FAMILIES : 1;
         whole = Math.max(whole, ms);
     };
@@ -628,6 +633,7 @@ async function start(loading: Loading): Promise<void> {
         { label: 'Draw two thirds of the lines', key: 'I', state: () => lines > 0, act: () => { lines = lines > 0 ? 0 : Math.round(canvas.height * 2 / 3); fit(); } },
         { label: 'Back to the start', key: 'R', act: stage.home },
     ], stage.slides);
+    panel.note(gpu.hint);
 
     const lever = <K extends 'radius' | 'spacing' | 'widest' | 'blend' | 'detail' | 'build' | 'bounce' | 'exposure'>(name: K) => (value?: number): number => {
         if (value !== undefined && value > 0) look[name] = value;
@@ -668,12 +674,16 @@ async function start(loading: Loading): Promise<void> {
     const began = last;
     let started = false;
     let settled = 0;
+    let done: Promise<unknown> = Promise.resolve();     // the card's work up to the last frame, until `started`
+    let lost = false;           // a card that is gone is always done at once: the page would run round and never show why
+    void gpu.device.lost.then(() => { lost = true; });
     const loop = (now: number): void => {
         const gap = Math.min(0.1, Math.max(0, (now - last) / 1000));
         const seconds = steady.next(gap);
         last = now;
         camera.step(seconds);
-        stage.step(seconds, gap);
+        // Behind the start-up screen frames follow the card's pace: the governor must not take that for the screen's.
+        stage.step(seconds, started ? gap : 0);
         renderer.watch = !started || panel.visible;
         renderer.frame(camera.view(), context.getCurrentTexture().createView());
 
@@ -710,9 +720,18 @@ async function start(loading: Loading): Promise<void> {
             frames = 0;
             counted = now;
         }
-        requestAnimationFrame(loop);
+        // Behind the start-up screen nobody sees how the frames follow each other: the card gets the next as soon as it has
+        // done the one before the last, and so never waits. At the pace of the display the first ground took half as long again.
+        if (started || lost) {
+            requestAnimationFrame(loop);
+        } else {
+            const before = done;
+            done = gpu.device.queue.onSubmittedWorkDone();
+            void before.then(() => { loop(performance.now()); });
+        }
     };
-    requestAnimationFrame(loop);
+    // At once, seen or not: a page opened in the background has its ground when somebody turns to it.
+    loop(last);
 }
 
 declare global {

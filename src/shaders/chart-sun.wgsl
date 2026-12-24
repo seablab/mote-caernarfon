@@ -8,6 +8,8 @@
 @group(0) @binding(2) var<storage, read_write> rough : array<u32>;          // highest and lowest of a tile alone
 @group(0) @binding(3) var tiles : texture_storage_2d_array<rg32float, write>;
 @group(0) @binding(4) var<storage, read> due : array<u32, 8>;               // which charts
+@group(0) @binding(5) var depths : texture_depth_2d_array;                  // the finished pictures
+@group(0) @binding(6) var plain : sampler;
 
 const TILES = SUN_SIZE / TILE;
 
@@ -19,20 +21,38 @@ struct Corner { @builtin(position) at : vec4f, @location(0) @interpolate(flat) w
 @fragment
 fn depth(in: Corner) -> @builtin(frag_depth) f32 {
     let p = vec2u(in.at.xy);
-    return f32(heights[charts[in.which].room + p.y * SUN_SIZE + p.x]) / 4294967040.0;
+    let room = charts[in.which].room;
+    let at = first_of(room) + p.y * SUN_SIZE + p.x;
+    let here = height_in(heights[at], room);
+    // A pinhole: one texel far under all eight round it. Splats that the sun sees from the side leave them between each other, on the
+    // charts of over a kilometre up to 600 on one, and each let a spot of sun into a hill's shadow. It is closed up to the lowest of
+    // the eight. Most texels are done after a look at the one beside them.
+    var lowest = height_in(heights[at - 1u], room);
+    if (lowest <= here + PINHOLE) { return f32(here) / FULL_HEIGHT; }
+    for (var k = 0u; k < 9u; k++) {
+        if (k != 4u) { lowest = min(lowest, height_in(heights[at + (k / 3u) * SUN_SIZE + k % 3u - SUN_SIZE - 1u], room)); }
+    }
+    return f32(select(here, lowest, lowest > here + PINHOLE)) / FULL_HEIGHT;
 }
+const PINHOLE = 4u * 16777216u / SUN_SIZE;      // four texels, in the steps of a height
 
 @compute @workgroup_size(8, 8)
 fn each(@builtin(global_invocation_id) id: vec3u) {
-    let room = charts[due[id.z]].room;
-    var high = 0u;
-    var low = 0xffffffffu;
-    for (var k = 0u; k < TILE * TILE; k++) {
-        let h = heights[room + (id.y * TILE + k / TILE) * SUN_SIZE + id.x * TILE + k % TILE];
-        high = max(high, h);
-        low = min(low, h);
+    // From the picture, not from the heights: there the pinholes are still open, and a tile with one in it, or beside one, would
+    // send every pixel in its shadow through all the compares.
+    let layer = charts[due[id.z]].lies >> 8u;
+    var high = vec4f(0.0);
+    var low = vec4f(1.0);
+    for (var y = 1u; y < TILE; y += 2u) {
+        for (var x = 1u; x < TILE; x += 2u) {
+            let four = textureGather(depths, plain, vec2f(id.xy * TILE + vec2u(x, y)) / f32(SUN_SIZE), layer);
+            high = max(high, four);
+            low = min(low, four);
+        }
     }
-    rough[(id.z * TILES + id.y) * TILES + id.x] = (min(0xffffu, (high >> 16u) + u32(high > 0u)) << 16u) | (low >> 16u);
+    let most = max(max(high.x, high.y), max(high.z, high.w));
+    let least = min(min(low.x, low.y), min(low.z, low.w));
+    rough[(id.z * TILES + id.y) * TILES + id.x] = pack2x16unorm(vec2f(least, most));
 }
 
 @compute @workgroup_size(8, 8)
@@ -46,5 +66,5 @@ fn spread(@builtin(global_invocation_id) id: vec3u) {
         high = max(high, w >> 16u);
         low = min(low, w & 0xffffu);
     }
-    textureStore(tiles, id.xy, due[id.z], vec4f(f32(high), f32(low), 0.0, 0.0) / 65535.0);
+    textureStore(tiles, id.xy, charts[due[id.z]].lies >> 8u, vec4f(f32(high), f32(low), 0.0, 0.0) / 65535.0);
 }

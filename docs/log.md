@@ -3,6 +3,268 @@
 What was measured and decided, newest first. The card is an RTX 3080, the browser Chrome 159, the picture 2560 x 1440,
 unless a line says otherwise.
 
+## 2026-12-23: cards without 64-bit atomics, and the coarsest ground, on the RTX 3080
+
+diesdaas's two commits ([#10](https://github.com/3merillon/mote/pull/10)), held against main before they went in. The two
+entries below are theirs, measured on an M1 Max.
+
+**Cards with 64-bit atomics pay nothing.** Whole frames on a 4K screen in ms, main and the pull request twice each:
+
+| View | Drawn | main | #10 | #10 with `?atomics=32` |
+| --- | --- | ---: | ---: | ---: |
+| Standing at the start | every pixel | 8.25, 8.16 | 8.26, 8.15 | 9.79 |
+| | 1440 lines, upscaled | 5.21, 5.20 | 5.19, 5.22 | 6.01 |
+| 60 m up | every pixel | 10.36, 10.27 | 10.30, 10.33 | 12.55 |
+| | 1440 lines, upscaled | 5.86, 5.82 | 5.79, 5.80 | 6.92 |
+
+The splat pass alone at 4K, 60 m up: 1.95 and 1.94 on main, 1.93 with #10, 4.26 with `?atomics=32`. So both ways stay.
+
+**The same picture.** Six views of the ground at 4K, from kneeling to 3 km up, drawn both ways: 44,169,206 pixels of ground, and
+not one differs, in depth or in splat number. The new check finds none either, in 44 rounds of two million writes.
+
+**The coarsest ground was rounded wrong here too.** With main's `root_at` 192 of the 99,824 weights near the surface were not the
+half nearest to the truth, by up to 16 m. Now none. So the ground does move here, once. By the weights both versions made on the
+card, 72 % of 200,000 places stay where they were, one in 8.5 moves by more than 10 cm, one in 27 by more than a metre, and the
+most is 4.7 m, not the 2.4 m worked out below. The finer levels round again, so only standing there tells: of four places picked
+because they should move, one lay 4.4 m lower, one 2.8 m, and two within 4 cm of where they were. The start, the hills, the
+mountains, the cliff, the boulder and the slope stay put. Pictures from the start, from orbit, on the way down and over the place
+that moved most show no step and no gap.
+
+**Checks.** All 90 pass with both commits, the normal way and with `?atomics=32`, in nine minutes each. No new holes: over the
+coarse ground at your feet, with a full store and in four fast flights, main and #10 twice each in turn, the counts are the same
+or as close as main's own are from run to run. In the flights together 273 and 357 on main, 264 and 230 with #10, of 93 million
+pixels of ground each.
+
+**Broken on purpose,** the new checks go red for a store without the exchange, for ties left alone, for an Apple card taken for a
+built-in one, for the old `root_at` and for weights a hair off. Without the mark on splat 0 it stays green here, though it goes
+red on the M1 Max: that one hangs on timing.
+
+## 2026-12-23: the coarsest ground is rounded alike on every card
+
+Measured on an M1 Max (32 cores, macOS 27.3). Four checks were red there after the performance pass (the table in the next entry).
+One cause for all four: `root_at` in `refine.wgsl`, which makes the coarsest ground, in cells of 262 km.
+
+**What went wrong.** A weight there is kept as a half, and its last bit is worth up to 500 m. It was worked out as a difference of
+radii in metres, where a 32-bit number is good to half a metre at best. Which way such a weight rounds hung on the order in which
+the compiler puts the sum. Since the performance pass Apple's puts it in another order, and in places the ground lay 9 to 13 m
+off: at the cliff and at the slope of the shallow angle, not at the start or at the boulder. So those checks stood in another
+landscape than the one they were written for. The passes that were red had done nothing wrong.
+
+**Now** it is worked out in cells, and nothing large is taken from anything nearly as large but in whole numbers. Of the 99,824
+weights near the surface every one is the half nearest to the truth. Worked out with every root and quotient up to three units
+off in the last place, none came out otherwise. A new check, "The world is as round on every card", asks for just that. With the
+old `root_at` it is red on the M1 Max: 222 weights wrong, by up to 64 m.
+
+**On other cards the ground may move a little, once.** Not tried on one. Worked out for a card that adds up in the order written:
+of 200,000 places one in eight moves by more than 10 cm, one in 45 by more than a metre, none by more than 2.4 m. Of the places the
+checks use only one moves, in the hills, by 14 cm.
+
+**Checks.** All 90 pass on the M1 Max, in 20.5 minutes. The four that were red: no hole at the shallow angle, never closer to the
+rock than 0.47 m under the overhang, no speck at the boulder or the cliff, and shadows that go to and fro by 1.5 % in the
+afternoon and 2.7 % in the evening.
+
+**Times** are as in the next entry or a little better, for the ground in view is no longer quite the same. Whole frames on a 4K
+screen: 34.3 ms standing at the start and 50.6 at 60 m up with every pixel, 19.6 and 27.4 with 1440 lines. Nine more cold starts,
+six with the shaders compiled again, all clean: 3.6 and 3.4 s at 1280 x 720, 6.9 and 6.7 at 2560 x 1440, 17.7 and 17.8 at 3840 x
+2160.
+
+**By hand.** Open the start, then fly to places you know. They must look as they did, though the ground may lie up to two metres
+higher or lower. Failure is a step or a gap in the ground, seen best from orbit and on the way down, or an eye that starts inside
+rock.
+
+## 2026-12-22: cards without 64-bit atomics
+
+Measured on an M1 Max (32 cores, macOS 27.3), with the desktop and one browser window open behind it. What
+64-bit cards and `?atomics=32` cost on the RTX 3080 was measured by the owner and stands in
+[#9](https://github.com/3merillon/mote/issues/9).
+
+**Nearest wins in two 32-bit words** (`nearest32.wgsl`, `ties.wgsl`). Apple's M1 has no `atomic-vec2u-min-max`. The plan was
+against a slower second path; this is the same pass with another last step, and draws the same picture bit for bit. A splat reads
+the number in the pixel, wins on nearness with a 32-bit maximum, and exchanges the number only for the one it read. Splats
+exactly as near as another go on a list, and the largest number gets the pixel, as with the 64-bit maximum. Cards with 64-bit
+atomics run what they ran before (`nearest64.wgsl`).
+
+Held against two exact passes, nearness first and then the number, on the seven views of "Ground against the exact picture" at
+800 x 450: no pixel differs, in depth or in colour. Two mistakes on the way, both worth knowing:
+
+- **Pixels that only help.** At a triangle's edge the card also runs pixels outside it and throws their writes away. In
+  `wide.wgsl` one of those tried for ever to put its number in. Now they leave at once (`sample_mask`), and the loop has an end.
+- **Splat 0** looked like an empty pixel, and one farther away could take its place. Every number put in now carries a mark, bit
+  31, and readers take it off (`NUMBER` in `common.wgsl`). The first test had started counting at 1 and could not see it.
+
+**The hint about a second card** showed only when a card was turned away. Intel and AMD cards without 64-bit atomics now run, so
+the panel says it there (`slowCardHint`). Not on Apple's: no Mac with an M1 has a second card. Seen on the M1 (nothing shown) and
+with the card's maker changed to Intel by hand (shown); not tried on a real Intel or AMD card.
+
+**What an M1 Max does**, `npm run bench`, one run each, before and after the performance pass below. Whole frames on a 4K screen, ms:
+
+| View | Drawn | Before | Now |
+| --- | --- | ---: | ---: |
+| Standing at the start | every pixel | 67.0 | 36.7 |
+| | 1440 lines, upscaled | 34.3 | 20.6 |
+| 60 m up | every pixel | 101.1 | 51.8 |
+| | 1440 lines, upscaled | 49.9 | 28.1 |
+
+Shade at 2560 x 1440: 21.4 to 6.6 standing at the start, 31.2 to 9.8 at your feet, 28.8 to 10.6 at 60 m up. The most ground a frame
+can make: 25.0 to 9.5.
+
+**Cold starts.** Nine, each with a new profile, six of them with the shaders changed by a hair so that macOS compiled them again.
+From opening the page to flying, s: 3.9 and 3.8 at 1280 x 720 (2.2 with the shaders known), 7.9 and 7.4 at 2560 x 1440 (5.7), 16.3
+and 17.5 at 3840 x 2160 (16.8). None hung, and the console stayed silent.
+
+**Checks.** Two new ones: "Nearest wins in two 32-bit words as it does in 64 bits", which goes red for a store without the exchange,
+for ties left alone and for splat 0, and "A slow built-in card is pointed out, and no other". `scripts/check.ts` and
+`scripts/bench.ts` wait longer, for the whole run takes 18 minutes on this card.
+
+On the M1 Max 85 of 89 pass. Four are red, every time and with two exact passes in place of `nearest32.wgsl` as well, so it is not the
+atomics. The first three passed here before the performance pass; the fourth came with it. The cause was found a day later and
+stands in the entry above; since then all pass:
+
+| Check | On the M1 Max | Allowed |
+| --- | --- | --- |
+| Ground against the exact picture, ground at a shallow angle | 7 holes in 232,961 pixels, none to the sky | 6 |
+| Fast flight, under an overhang from all sides | at side 3 the eye gets 1.4 m into the rock | never |
+| The shade of a boulder has no specks | 28 to 36 tiles with specks at the cliff, none at the boulder | 3 in all |
+| Shadows do not sway while the day goes by | 6.9 % to and fro in the evening, 1.1 % in the afternoon | 4.5 % |
+
+**By hand.** On a card with 64-bit atomics open the page with and without `?atomics=32`, stand at the start, look at your feet, fly low
+over stones: the two must look the same. Failure is a speck of the ground behind on a stone's edge, or a pixel that flickers while the
+eye is still. On an M1: the page starts, and no line about another graphics card stands on the panel.
+
+## 2026-12-22: a performance pass over the whole engine
+
+Every pass, every store, the start and the processor's side, one piece at a time, each against main. A frame in flight takes
+less than half as long, the card holds 0.8 GB less, and shadows have fewer faults than before. Piece by piece, with what was
+learned about each pass: [performance-pass.md](performance-pass.md).
+
+**Whole frames in live flight**, by the governor and the walker as in the app, 20 s each: the middle frame, then where the
+slowest twentieth begins, then the worst.
+
+| Flight | Main, 1080 lines | Now | Main, 1440 | Now | Main, 4K | Now |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standing at the start | 6.0, 7.4, 7.8 | 2.9, 3.7, 3.9 | 9.4, 10.8, 11.4 | 4.6, 5.5, 6.0 | 18.1, 20.8, 21.8 | 9.2, 10.2, 10.9 |
+| 12 m up, 60 m/s | 11.8, 13.5, 15.8 | 5.2, 6.0, 6.6 | 15.1, 16.7, 17.9 | 6.9, 8.1, 9.1 | 23.9, 26.0, 27.4 | 11.4, 12.9, 14.1 |
+| 12 m up, full speed (680 m/s) | 12.2, 14.1, 14.8 | 5.6, 6.2, 6.5 | 15.9, 17.4, 18.4 | 7.5, 8.1, 8.4 | 25.9, 27.9, 28.9 | 12.7, 13.3, 13.8 |
+| 100 m up, 780 m/s | 10.8, 12.6, 13.6 | 4.9, 5.5, 5.8 | 14.0, 15.4, 16.4 | 6.5, 7.2, 7.7 | 22.1, 24.3, 25.6 | 10.6, 11.3, 11.7 |
+| Running, 15 m/s | 11.8, 13.1, 14.5 | 5.3, 5.8, 6.6 | 14.9, 16.2, 17.5 | 7.0, 7.7, 8.3 | 23.9, 25.3, 26.9 | 11.8, 12.4, 12.7 |
+
+These are the card's own times. What the page's counter shows was looked at by hand, on a 4K screen with 120 pictures a
+second: with 1080 lines drawn (`mote.height(1080)`) it now stays at 120 in flight, and with every pixel of 4K drawn a flight
+runs about as fast as on main at 1080 lines, as the table says too.
+
+**The worst frames** were those that make ground. A family of eight bricks took 14.0 µs and takes 5.1, and 384 of them are
+made in every frame of a flight.
+
+Both make 384 families a frame in every one of these flights, and the same share of the bricks on screen is late (2.2, 6.3,
+4.3, 5.2 % on main, 2.3, 6.3, 4.3, 5.2 % now). So the time does not come from less ground.
+
+| Low flight, 60 m/s, ms | Main | Now |
+| --- | ---: | ---: |
+| Making ground | 5.23 | 1.91 |
+| Shading | 4.29 | 1.62 |
+| Splats | 1.19 | 0.78 |
+| Charts of sun and sky | 1.17 | 0.66 |
+| Hull | 0.77 | 0.25 |
+| Choosing what to split | 0.57 | 0.23 |
+| Filter | 0.57 | 0.57 |
+| Feet | 0.47 | 0.25 |
+| Smoothing over time | 0.43 | 0.37 |
+
+**Memory.** The card holds 4.33 GB instead of 5.13. A brick's field is kept only while one of its children is split or
+somebody walks on it, and is made again from its parent's when it is needed: HYowshi's idea from pull request
+[#5](https://github.com/3merillon/mote/pull/5). The fields take 722 MB instead of 1,616, the stones written down for making
+them again 141, and four spare layers of the charts from above went as well (67).
+
+That pull request tore holes, and the reason I gave in the last entry was not quite right. Now it is measured. A brick made
+again looked up its stones among neighbours of which only every fourth level had kept its ground, so a stone could land on
+ground up to three levels coarser. Of the fields made again that way 11 % came out different standing at the start and 13.5 %
+at your feet, all on the levels that carry stones; with every field there to look in, 0 of 108,702. The stones that went into
+a field are now written down when it is first made, and nothing is looked up again.
+
+**The ground is not the same to the last bit any more**, and need not be, as long as bricks that touch agree and what is made
+again comes out as before. Levels without beds differ in 10 to 50 weights of a million, those with beds in up to a fifth, by
+0.016 of a cell at most. Four splats in ten moved, nearly all by one step of a sixteenth of a cell. No level is lighter or
+darker by more than 0.1 of 255.
+
+**Shadows.** What the owner asked for: no spots of light in shadows, and no popping when the eye flies out to orbit from
+inside one; and the sun's motion should not show the charts.
+
+| | Main | Now |
+| --- | ---: | ---: |
+| Points that flash dark in fast flight, of 24,000 | 33 | 1 |
+| Light spots in shadows, a view, over 17 views | 1.8 | 1.1 |
+| Dark specks on lit ground, of a million pixels | 76 | 1 |
+| Pinholes in the sun's charts, over 35 pictures | 1,174 | 0 |
+| Flying out to orbit, patches that jump by a quarter of the sun: from a boulder, a slope, the cliff, the hills, at noon | 27, 61, 67, 140, 7 | 1, 0, 0, 2, 0 |
+| The day running: how far the light on the mean place goes to and fro in two seconds, afternoon and evening | 9.3 %, 7.0 % | 1.5 %, 2.7 % |
+
+The light spots were single empty texels between splats that the sun sees from the side; each is lifted to the lowest of its
+neighbours now (`depth` in `chart-sun.wgsl`). In the flight out to orbit there were gaps between two neighbouring charts, and
+charts drawn again before their last drawing had come in; the new charts and those before them are now each put together for
+themselves and then blended (`sun_free_of` in `sun.wgsl`). While the day ran, 1.8 charts of the sun were drawn anew in every
+frame, each into other texels; now the last drawing is shifted along with the sun (`drift`), and 0.3 are.
+
+One figure is a little worse than on main. While the eye walks, the sunlight on the mean point goes to and fro by 0.13 % of
+the sun in two seconds instead of 0.04 %, and 99 % of the points stay under 2.6 % instead of 0.8; flying low 0.34 instead of
+0.24, and 8.6 instead of 4.9. "Shadows stay put while the eye moves" allows 1 % and 12 %.
+
+**The other passes.** By `npm run bench`, standing at the start: choosing what to split 0.62 ms before and 0.19 now, the hull
+1.48 and 0.45, splats 1.51 and 0.93, shading 3.23 and 1.20. With the sun dragged the charts take 2.28 ms instead of 4.23. The
+filter takes what it took. A whole frame at 4K, standing: 16.2 ms before and 8.1 now with every pixel drawn, 9.6 and 5.2 with
+1440 lines. One thing got slower: where a single marble of the test scene fills the view, its splats take 1.51 ms instead of
+1.32.
+
+**The start.** A first visit takes 3.8 s instead of 5.5, a second one 1.25 instead of 1.6. All programs are asked for at once,
+each together with its module, and the first ground no longer waits for the rhythm of the display. What is left is mostly
+Chrome's compiler at work on the shading.
+
+**An old fault** went on the way. With the readouts hidden, the counts that the shadows wait for stood still, so shadows of
+stones made while the eye rested could come some seconds late.
+
+**A fault of this pass that its own closing gates found.** As a fast flight set out, two fields could be made into one place,
+and a slab of other ground stood in the meadow for a moment. It is cured, and a check now counts every place that two bricks
+were given in the same frame. What else the closing review found stands in [performance-pass.md](performance-pass.md).
+
+**Checks.** Eight new ones. Each fails on main, or on a shader broken on purpose:
+
+- "Fields made again are the same to the bit" and "A brick is its parent refined, to the bit" read back what the shaders
+  wrote.
+- "Every wave of the ground's colour is there at every level" (`check/waves.ts`).
+- "The hull leaves out only faces that nobody can see". With the first two it replaces the two checks that tested copies of
+  the shaders' loops.
+- "Shadows do not flash while the eye moves", on held ground, only where the sun meets the surface at n·l of 0.25 or more.
+- "Shadows do not jump while the eye flies out to orbit", "Shadows do not sway while the day goes by" and "The charts of the
+  sun have no pinholes" (`check/charts.ts`).
+
+All 88 pass, and on main its own 82. Holes in the pictures of the five fast flights: 0, 4, 146, 21 and 15, 186 together; on
+main 0, 32, 91, 78 and 13, 214 together, each in some 140 million pixels of ground. A live flight never takes the same way
+twice, so they were counted again along two recorded ways, the same for both versions, at full speed and at 60 m/s: over the
+hills 29 and 51 on main, 27 and 74 and again 28 and 76 now; over the meadow 148 and 279 on main, 145 and 227 and again 136 and
+229 now.
+
+**Tried and left out**, with the figures in [performance-pass.md](performance-pass.md): the records of the charts in a storage
+buffer, tiles that remember which charts mattered, each splat lit once for all its pixels, hull cubes drawn by index, fields
+let go half a second later, charts that serve longer the faster the eye goes (shadows jumped), a lift of 2 texels towards the
+sun (four times the light spots), and bricks without splats foretold (a quarter are such, but at most 2 % can be known
+beforehand).
+
+**By hand.** What to fly, and what failure looks like. M turns the sky magenta, so that a hole cannot hide; X turns shadows
+off and on.
+
+| Piece | Where and how | Failure |
+| --- | --- | --- |
+| Fields made again, making ground | M, then low over the start with Shift at 60 m/s and at full speed. Set out at full speed from a stand a few times, in other directions. Land, look at your feet, walk with F, turn round quickly | A slab of other ground for a moment; a magenta speck that main does not show; a foot that sinks or hovers; a brick that stands off its neighbour |
+| Splats in steps | Close to rock with beds, kneeling (C) and up again, and from orbit down to the ground | Stripes that end at a straight line, a level lighter or darker than the next, dotted rings from orbit |
+| Shadows out to orbit | Stand inside the shadow of a boulder, a slope, the cliff. Hold S with Shift until you are in orbit | A patch of sun that blinks inside the shadow, a shadow that goes in one step |
+| Light spots | `mote.time(17)`. Look at the shadows of boulders and pebbles, near and from 60 m up | A bright dot inside a shadow |
+| A moving sun | T lets the day run. L with the mouse drags it | An edge of a shadow that steps or trembles |
+| Charts in flight | Low at full speed at 17:00, then stop and turn round | A shadow that blinks, or a straight line across the ground where shadows end |
+| Hull, splats, sky | M, then G on and off, flying low. The sky at sunrise and from 100 km up | Holes that G hides on main and not here; bands in the sky |
+| The start | A new private window, then the same address once more; once in a tab that is opened in the background | A bar that stops, ground that is not there when the screen goes |
+
+**For the trees.** Nearly every file that branch touches has changed. What to look out for stands at the end of
+[performance-pass.md](performance-pass.md).
+
 ## 2026-12-21: recessed window reveals, visibility bitmask occlusion, and jittered water reflections
 
 Street facades in `src/shaders/props.wgsl` had three plain faults close up: ground-floor door bays fell through to the window
@@ -27,8 +289,7 @@ the 8 fixed reflection distances on River Seiont water left eight horizontal ban
   `props-reflection-copy` and 32-bit `props-depth`. Four azimuthal slices (eight directions, four radial steps) fill a 32-bit
   hemisphere sector mask around each pixel's tangent plane, weighting single-bounce neighbour colour by newly blocked sectors,
   followed by a two-lobe bilinear glow above exposure-scaled luminance 1.18. Controlled by `Frame.ao` (`mote.ao`, default 1)
-  and `Frame.bloom` (`mote.bloom`, default 1); turned off under `PLAIN_LIGHT`. A ground start compiles 75 shader modules and
-  programs (`PROGRAMS` in `src/loading.ts`, up from 73).
+  and `Frame.bloom` (`mote.bloom`, default 1); turned off under `PLAIN_LIGHT`.
 
 On an Apple M5 in Chrome 159 at 1920 x 1080, `vbao` costs 5.8 ms with exact timestamps enabled and console trouble empty.
 By hand: open `?era=modern_2026`, fly to `SH 4792 6270` (`mote.flyBng([247925.8, 362700.1, 1.72], [247944.0, 362700.95, 2.15], true)`),

@@ -84,7 +84,7 @@ let failed = 0;
 try {
     const page = await openPage(`${server.url}check.html${only ? `?only=${encodeURIComponent(only)}` : ''}`);
     try {
-        await ready(page, 570);
+        await ready(page, 2400);     // an M1 Max takes some 20 minutes, an RTX 3080 less than ten
         const outcomes = await page.evaluate<Outcome[]>('window.outcomes');
         for (const o of outcomes) {
             console.log(`${o.pass ? 'pass' : 'FAIL'}  ${o.name}: ${o.detail}`);

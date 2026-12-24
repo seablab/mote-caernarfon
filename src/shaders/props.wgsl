@@ -23,6 +23,7 @@
 @group(0) @binding(16) var pbr_arm : texture_2d_array<f32>;
 @group(0) @binding(17) var pbr_sampler : sampler;
 @group(0) @binding(18) var scene_copy : texture_2d<f32>;
+@group(0) @binding(19) var sun_rows : texture_2d<u32>;
 
 struct PropVertex {
     @location(0) rel      : vec3f,  // metres from eye (computed in float64 on CPU for zero jitter)
@@ -93,8 +94,9 @@ fn apply_haze(rel: vec3f, screen_xy: vec2f, view: vec3f, surface: vec3f) -> vec3
         let up_here = normalize(-F.middle);
         let mu = dot(view, up_here);
         let air = in_air(F.high, mu);
-        let r = air_along(F.high, mu, dot(F.sun, up_here), dot(view, F.sun), air.x, max(away, air.x), 12u, NO_GLOW, -1);
-        return surface * r.left + r.light;
+        let nu = dot(view, F.sun);
+        let r = air_along(F.high, mu, dot(F.sun, up_here), nu, air.x, max(away, air.x), 12u, NO_GLOW, -1);
+        return surface * r.left + light_of(r, nu);
     }
     let s = sqrt(clamp((away - F.haze_near) / (F.haze_far - F.haze_near), 0.0, 1.0)) * 32.0;
     let uv = screen_xy / vec2f(F.width, F.height);

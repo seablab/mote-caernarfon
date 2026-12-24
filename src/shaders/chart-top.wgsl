@@ -1,4 +1,4 @@
-//! uses chart sun
+//! uses chart sun asked
 // WHY: makes a finished chart from above ready to be looked up. First its middle is filled from the next smaller
 // chart, halved, so each knows the mean height of the ground at its own size. Then the skyline around each of its
 // texels is worked out: a few looks nearby, and the rest is taken over from the next larger chart, which has done
@@ -22,6 +22,7 @@
 @group(0) @binding(12) var tiles : texture_2d_array<f32>;
 @group(0) @binding(13) var nearer : sampler_comparison;
 @group(0) @binding(14) var<uniform> before : array<Chart, ON_HAND>;    // as they stood before this frame drew any
+@group(0) @binding(15) var sun_rows : texture_2d<u32>;          // SunRow of each chart of the sun, then of those before them
 
 // The same place on another chart, its height as well.
 fn across(from_: Chart, to: Chart, p: vec3f) -> vec3f {
@@ -34,14 +35,14 @@ fn inside(p: vec3f) -> bool { return all(p.xy > vec2f(0.002)) && all(p.xy < vec2
 const SEEN = 0.75;
 
 @compute @workgroup_size(8, 8)
-fn fill(@builtin(global_invocation_id) id: vec3u) {
+fn fill(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_index) l: u32) {
     let c = charts[SUN_CHARTS + which.x % TOP_CHARTS];
-    let h = heights[c.room + id.y * TOP_SIZE + id.x];
+    let h = height_in(heights[first_of(c.room) + id.y * TOP_SIZE + id.x], c.room);
     let uv = (vec2f(id.xy) + 0.5) / f32(TOP_SIZE);
     var r = vec4f(0.0);
     if (which.x > F.charts_from) {
         let f = charts[SUN_CHARTS + (which.x - 1u) % TOP_CHARTS];
-        if (f.half_ > 0.0 && f.level == which.x - 1u) {
+        if (f.half_ > 0.0 && level_of(f) == which.x - 1u) {
             let q = across(c, f, vec3f(uv, 0.5));
             if (inside(q)) {
                 let ft = q.xy * f32(TOP_SIZE) - 0.5;
@@ -79,20 +80,30 @@ fn fill(@builtin(global_invocation_id) id: vec3u) {
     }
     // What this chart saw itself may stand over what the finer one saw: then its own light belongs to that top, not to
     // the ground below it.
-    let z = f32(h) / 4294967040.0;
-    if (h != 0u && (r.y == 0.0 || z - 0.5 > r.x + 6.0 / f32(TOP_SIZE))) {
+    let z = f32(h) / FULL_HEIGHT;
+    let topmost = h != 0u && (r.y == 0.0 || z - 0.5 > r.x + 6.0 / f32(TOP_SIZE));
+    var n = vec3f(0.0);
+    var lit_at = vec3f(0.0);
+    var glow = 0.0;
+    if (topmost) {
         // How much sun falls here, for the light the ground throws back. The way it faces is read from its neighbours.
-        let a = around(c.room, vec2i(id.xy), vec2i(1, 0), h) / 4294967040.0 * f32(TOP_SIZE);
-        let b = around(c.room, vec2i(id.xy), vec2i(0, 1), h) / 4294967040.0 * f32(TOP_SIZE);
-        let n = normalize(c.towards - c.right * a - c.up * b);
+        let a = around(c.room, vec2i(id.xy), vec2i(1, 0), h) / FULL_HEIGHT * f32(TOP_SIZE);
+        let b = around(c.room, vec2i(id.xy), vec2i(0, 1), h) / FULL_HEIGHT * f32(TOP_SIZE);
+        n = normalize(c.towards - c.right * a - c.up * b);
         let q = (vec3f(uv, z) - 0.5) * 2.0 * c.half_;
-        let rel = c.right * q.x + c.up * q.y + c.towards * q.z - c.offset;
-        var glow = max(dot(n, F.sun), 0.0);
-        if (glow > 0.0) { glow *= sun_free(rel + n * c.texel, n, c.texel, 3u); }
+        lit_at = c.right * q.x + c.up * q.y + c.towards * q.z - c.offset + n * c.texel;
+        glow = max(dot(n, F.sun), 0.0);
+        if (glow > 0.0) { into_the_box(lit_at); }
+    }
+    workgroupBarrier();
+    ask_for_all(l);
+    workgroupBarrier();
+    if (topmost) {
+        if (glow > 0.0) { glow *= sun_free_of(lit_at, n, c.texel, 3u, atomicLoad(&asked_of)); }
         r = vec4f(z - 0.5, 1.0, glow, 0.0);
     }
     r.w = NO_ROOF;
-    // The next coarser is filled after this one: it still holds what it held before this frame. A high arch may leave an
+    // Of the next coarser this is what it held before this frame: it is filled after this one. A high arch may leave an
     // intermediate chart with no ground at all, so the roof is passed down whether this chart has ground of its own or not,
     // without blending `NO_ROOF` into a real roof height or spreading a fake roof beyond its rim.
     //
@@ -102,7 +113,7 @@ fn fill(@builtin(global_invocation_id) id: vec3u) {
     // ground beside every boulder in the larger chart's squares, the next chart down took those squares on again, and
     // the boulder's shade had a band of other sky light that ended in steps.
     let g = before[SUN_CHARTS + (which.x + 1u) % TOP_CHARTS];
-    if (g.half_ > 0.0 && g.level == which.x + 1u) {
+    if (g.half_ > 0.0 && level_of(g) == which.x + 1u) {
         let base_z = select(0.5, r.x + 0.5, r.y > 0.0);
         let q = across(c, g, vec3f(uv, base_z));
         if (inside(q)) {
@@ -140,8 +151,8 @@ fn around(room: u32, p: vec2i, step: vec2i, own_: u32) -> f32 {
     let last = vec2i(i32(TOP_SIZE) - 1);
     let a = clamp(p - step, vec2i(0), last);
     let b = clamp(p + step, vec2i(0), last);
-    let ha = heights[room + u32(a.y) * TOP_SIZE + u32(a.x)];
-    let hb = heights[room + u32(b.y) * TOP_SIZE + u32(b.x)];
+    let ha = height_in(heights[first_of(room) + u32(a.y) * TOP_SIZE + u32(a.x)], room);
+    let hb = height_in(heights[first_of(room) + u32(b.y) * TOP_SIZE + u32(b.x)], room);
     return 0.5 * (f32(select(hb, own_, hb == 0u)) - f32(select(ha, own_, ha == 0u)));
 }
 
@@ -155,7 +166,7 @@ fn skyline(@builtin(global_invocation_id) id: vec3u) {
     var rise : array<f32, 8>;           // tangents
     if (here.y > 0.0) {
         let z = here.x / here.y + 0.5;
-        if (g.half_ > 0.0 && g.level == up_level && up_level < F.charts_from + TOP_CHARTS) {
+        if (g.half_ > 0.0 && level_of(g) == up_level && up_level < F.charts_from + TOP_CHARTS) {
             let q = across(c, g, vec3f(uv, z));
             if (inside(q)) {
                 let a = textureSampleLevel(coarser, level_, q.xy, 0, 0.0);
