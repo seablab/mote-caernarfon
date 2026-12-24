@@ -209,7 +209,7 @@ async function uploadOrthoArray(
     const size = 2048;
     const mips = 10;
     const orthoTex = device.createTexture({
-        label: 'caernarfon-esri-ortho-3layer',
+        label: 'caernarfon-open-ortho-3layer',
         size: [size, size, 3],
         mipLevelCount: mips,
         format: 'rgba8unorm-srgb',
@@ -244,7 +244,7 @@ async function uploadOrthoArray(
     return { orthoTex, orthoView: orthoTex.createView({ dimension: '2d-array' }), orthoEnabled: true };
 }
 
-/** Load Whole-Planet Earth DEM + 64 km North Wales DEM + nested 1 m LiDAR DTM + 3-layer Esri satellite + complete OSM/MVT vectors. */
+/** Load Whole-Planet Earth DEM + 64 km North Wales DEM + nested 1 m LiDAR DTM + 3-layer open satellite (NASA Blue Marble + Copernicus Sentinel-2) + complete OSM/Overture vectors. */
 export async function loadCaernarfonGis(gpu: Gpu): Promise<GisGpuResources> {
     const base = '/gis/caernarfon';
     const [demResp, earthDemResp, lidarResp, maskResp, metaResp, bldResp, polyBldResp, roadsResp, histResp, earthOrthoResp, orthoRegResp, orthoCoreResp] = await Promise.all([

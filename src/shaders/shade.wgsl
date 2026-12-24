@@ -33,7 +33,7 @@ struct Meter { gaps : atomic<u32>, open : atomic<u32> }
 @group(0) @binding(26) var pbr_normal : texture_2d_array<f32>;  // real photographed CC0 PBR OpenGL normal maps
 @group(0) @binding(27) var pbr_arm : texture_2d_array<f32>;     // real photographed CC0 PBR ARM (R=AO, G=Roughness, B=Height)
 @group(0) @binding(28) var pbr_sampler : sampler;
-@group(0) @binding(29) var ortho_tex : texture_2d_array<f32>;   // 3-layer Esri satellite (0=Whole-Planet Earth, 1=64km Regional, 2=2km Core)
+@group(0) @binding(29) var ortho_tex : texture_2d_array<f32>;   // 3-layer open satellite (0=NASA Blue Marble Earth, 1=64km Sentinel-2 Regional, 2=2km Sentinel-2 Core)
 
 // Lightweight 2D procedural FBM for rolling North Wales Atlantic cumulus clouds & soft cloud shadows
 fn cloud_hash2(p: vec2f) -> f32 {
@@ -334,7 +334,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
         let sea_elev_band = 1.15 + splat_err * 0.85;
         let near_sea_level = 1.0 - smoothstep(sea_elev_tol, sea_elev_tol + sea_elev_band, high_m);
         let not_inner_estuary = max(1.0 - smoothstep(0.35, 0.95, luv.z), high_alt_sea);
-        // Esri ocean/strait chroma detector (smooth bilinear texture, zero splat jitter!):
+        // Ocean/strait chroma detector (smooth bilinear texture, zero splat jitter!):
         // detects both deep Atlantic blue AND shallow turquoise Menai Strait waters while rejecting green land & tan beaches
         let water_chroma = smoothstep(-0.005, 0.032, global_earth_rgb.b - global_earth_rgb.r * 1.12);
         let low_land_cap = 1.0 - smoothstep(12.0 + splat_err * 1.5, 45.0 + splat_err * 2.5, high_m);
@@ -397,7 +397,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 
             // Inside the 2km Caernarfon core: Historical eras use photographed CC0 PBR turf/woodland up close,
             // smoothly blending into lush green regional North Wales as you zoom out (zero visible 2 km square seam!);
-            // 2026 Modern drapes our razor-sharp Esri z17 aerial orthophoto!
+            // 2026 Modern drapes Copernicus Sentinel-2 L2A satellite imagery blended with CC0 PBR micro-detail!
             let hist_dist_fade = smoothstep(4500.0, 1350.0, cam_dist);
             let hist_pbr_w = luv.z * (1.0 - F.era_ortho) * (1.0 - ocean_final) * hist_dist_fade;
             let close_pbr_blend = max(hist_pbr_w, (1.0 - F.era_ortho) * smoothstep(3200.0, 450.0, cam_dist) * duv.z * (1.0 - ocean_final) * 0.60);
@@ -405,10 +405,10 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             rough = mix(rough, blend_rough, max(close_pbr_blend, luv.z * 0.45));
             terrain_ao *= mix(1.0, blend_ao, close_pbr_blend * 0.85);
 
-            // 2026 Modern razor-sharp core + regional Esri World Imagery draping
+            // 2026 Modern Copernicus Sentinel-2 L2A core + regional satellite draping with PBR ground grain
             if (F.era_ortho > 0.01) {
                 let ortho_lift = clamp(pow(max(full_ortho_rgb, vec3f(0.001)), vec3f(0.94)) * 1.08, vec3f(0.010), vec3f(0.95));
-                let detail_mod = mix(1.0, clamp(dot(blend_col, vec3f(0.3, 0.59, 0.11)) * 2.6 + 0.56, 0.82, 1.18), 1.0 / (1.0 + cam_dist * 0.045));
+                let detail_mod = mix(1.0, clamp(dot(blend_col, vec3f(0.3, 0.59, 0.11)) * 2.6 + 0.56, 0.78, 1.22), 1.0 / (1.0 + cam_dist * 0.014));
                 let dry_w = smoothstep(-0.2, 1.1, high_m);
                 let ortho_w = clamp(F.era_ortho * reg_blend * mix(0.22, 0.96, dry_w), 0.0, 0.96) * (1.0 - ocean_final);
                 colour = mix(colour, ortho_lift * detail_mod, ortho_w);
@@ -416,12 +416,12 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
                 rough = mix(rough, mix(0.76, 0.92, smoothstep(0.02, 0.14, greenness)), ortho_w * 0.65);
             }
 
-            // Tangent-space normal perturbation on dry land (fades past 140m)
-            let norm_fade = (1.0 / (1.0 + cam_dist * 0.012)) * (1.0 - ocean_final);
+            // Tangent-space normal perturbation on dry land (fades past 180m)
+            let norm_fade = (1.0 / (1.0 + cam_dist * 0.010)) * (1.0 - ocean_final);
             let t_east = normalize(F.dem_east - n * dot(F.dem_east, n));
             let t_north = normalize(cross(n, t_east));
             let n_pbr = normalize(t_east * blend_nts.x + t_north * blend_nts.y + n * max(blend_nts.z, 0.25));
-            n = normalize(mix(n, n_pbr, (0.72 - F.era_ortho * 0.28) * duv.z * norm_fade));
+            n = normalize(mix(n, n_pbr, (0.72 - F.era_ortho * 0.16) * duv.z * norm_fade));
         }
 
         // Seamless Planetary Ocean Water across Menai Strait, Caernarfon Bay, Irish Sea, Atlantic & Global Oceans!
@@ -438,7 +438,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
             let n_sea = normalize(up_here + (t_e * sw1 + t_n * sw2) * 0.022 * (1.0 / (1.0 + cam_dist * 0.00025)));
             n = normalize(mix(n, n_sea, ocean_final));
 
-            // Keep shallow Menai Strait turquoise sandbars from Esri imagery while deepening open Irish Sea / Atlantic!
+            // Keep shallow Menai Strait turquoise sandbars from Sentinel-2 imagery while deepening open Irish Sea / Atlantic!
             let deep_sea = vec3f(0.008, 0.032, 0.068);
             let shallow_sea = mix(vec3f(0.014, 0.056, 0.074), global_earth_rgb * 0.56, 0.58);
             let sea_col = mix(deep_sea, shallow_sea, clamp(reg_blend * 0.82, 0.0, 0.82));

@@ -2,8 +2,8 @@
  * WHY: fetches COMPLETE, uncapped, true-polygon surveyed building footprints & real roads across the
  * full 2.048 x 2.048 km Caernarfon LiDAR core in exact EPSG:27700 coordinates:
  *  1) OpenStreetMap API v0.6 (all 4 quadrants, rich building tags, roads, railways & historic polygons)
- *  2) Esri World Basemap v2 z15 MVT (`Building` layer — Ordnance Survey-backed in Great Britain!) to fill
- *     100% of every residential neighborhood OSM missed (e.g., SW Segontium terraces!).
+ *  2) Overture Maps open building footprints (`buildings.pmtiles`, z14 MVT `building` layer —
+ *     CDLA-Permissive-2.0 / ODbL) to fill residential neighborhoods OSM missed (e.g., SW Segontium terraces).
  *  3) Welsh Government 1.0 m Airborne LiDAR DSM (`wales_dsm_32bit_cog.tif`) minus DTM (`lidar_1m.bin`)
  *     to give EVERY SINGLE BUILDING its exact laser-measured eaves height & pitched roof ridge rise!
  */
@@ -15,7 +15,8 @@ import { CAERNARFON_LIDAR_PATCH, bngToWgs84, wgs84ToBng } from '../src/gis/bng.t
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT_PUBLIC = path.join(ROOT, 'public/gis/caernarfon');
 const CACHE_DIR = path.join(ROOT, 'scratch/osm-quads-cache');
-const MVT_CACHE = path.join(ROOT, 'scratch/mvt-z15-cache');
+const MVT_CACHE = path.join(ROOT, 'scratch/overture-mvt-z14-cache');
+const OVERTURE_PMTILES_FALLBACK = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-12-16.0/buildings.pmtiles';
 const DSM_COG_URL = 'https://dmwproductionblob.blob.core.windows.net/cogs/lidar/wales_dsm_32bit_cog.tif';
 fs.mkdirSync(OUT_PUBLIC, { recursive: true });
 fs.mkdirSync(CACHE_DIR, { recursive: true });
@@ -67,7 +68,173 @@ function tileFloatToLatLon(tx: number, ty: number, z: number): { lat: number; lo
     return { lat, lon };
 }
 
-/** Pure-Node MVT v2 protobuf polygon decoder for Esri World Basemap v2 Building layer. */
+/** Pure-Node PMTiles v3 HTTP Range tile reader (zero dependencies) for Overture Maps open building tiles. */
+interface PmEntry { tileId: bigint; offset: number; length: number; runLength: number }
+
+function zxyToPmTileId(z: number, x: number, y: number): bigint {
+    let acc = 0n;
+    for (let i = 0; i < z; i++) acc += 1n << BigInt(i * 2);
+    const n = 1 << z;
+    let d = 0n;
+    let tx = x, ty = y;
+    for (let s = n >> 1; s > 0; s >>= 1) {
+        const rx = (tx & s) > 0 ? 1 : 0;
+        const ry = (ty & s) > 0 ? 1 : 0;
+        d += BigInt(s) * BigInt(s) * BigInt((3 * rx) ^ ry);
+        if (ry === 0) {
+            if (rx === 1) { tx = n - 1 - tx; ty = n - 1 - ty; }
+            const tmp = tx; tx = ty; ty = tmp;
+        }
+    }
+    return acc + d;
+}
+
+function readVarintBig(buf: Buffer, pos: number): [bigint, number] {
+    let val = 0n, shift = 0n;
+    while (pos < buf.length) {
+        const b = buf[pos++]!;
+        val |= BigInt(b & 0x7f) << shift;
+        if ((b & 0x80) === 0) break;
+        shift += 7n;
+    }
+    return [val, pos];
+}
+
+function parsePmDirectory(raw: Buffer, compressed: boolean): PmEntry[] {
+    const buf = compressed ? zlib.gunzipSync(raw) : raw;
+    let p = 0;
+    const [numBig, p0] = readVarintBig(buf, p); p = p0;
+    const n = Number(numBig);
+    const tileIds: bigint[] = new Array(n);
+    const runLengths: number[] = new Array(n);
+    const lengths: number[] = new Array(n);
+    const offsets: number[] = new Array(n);
+
+    let lastId = 0n;
+    for (let i = 0; i < n; i++) {
+        const [d, np] = readVarintBig(buf, p); p = np;
+        lastId += d;
+        tileIds[i] = lastId;
+    }
+    for (let i = 0; i < n; i++) {
+        const [v, np] = readVarintBig(buf, p); p = np;
+        runLengths[i] = Number(v);
+    }
+    for (let i = 0; i < n; i++) {
+        const [v, np] = readVarintBig(buf, p); p = np;
+        lengths[i] = Number(v);
+    }
+    for (let i = 0; i < n; i++) {
+        const [v, np] = readVarintBig(buf, p); p = np;
+        if (v === 0n && i > 0) offsets[i] = offsets[i - 1]! + lengths[i - 1]!;
+        else offsets[i] = Number(v - 1n);
+    }
+    const entries: PmEntry[] = new Array(n);
+    for (let i = 0; i < n; i++) {
+        entries[i] = { tileId: tileIds[i]!, offset: offsets[i]!, length: lengths[i]!, runLength: runLengths[i]! };
+    }
+    return entries;
+}
+
+function findPmEntry(entries: PmEntry[], tileId: bigint): PmEntry | null {
+    let lo = 0, hi = entries.length - 1;
+    while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const e = entries[mid]!;
+        if (e.tileId <= tileId) {
+            if (mid === entries.length - 1 || entries[mid + 1]!.tileId > tileId) return e;
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return null;
+}
+
+async function resolveOvertureBuildingsPmTilesUrl(): Promise<string> {
+    try {
+        const r = await fetch('https://stac.overturemaps.org/catalog.json', {
+            headers: { 'User-Agent': 'TornusGeoPipeline/1.0' },
+            signal: AbortSignal.timeout(8_000),
+        });
+        if (r.ok) {
+            const cat = (await r.json()) as { latest?: string };
+            if (cat.latest && /^\d{4}-\d{2}-\d{2}\.\d+$/.test(cat.latest)) {
+                return `https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/${cat.latest}/buildings.pmtiles`;
+            }
+        }
+    } catch {
+        // Fall back to known release
+    }
+    return OVERTURE_PMTILES_FALLBACK;
+}
+
+class PureNodePmTilesReader {
+    private readonly url: string;
+    private rootEntries: PmEntry[] | null = null;
+    private leafOff = 0;
+    private tileDataOff = 0;
+    private internalGzip = true;
+    private readonly leafCache = new Map<string, PmEntry[]>();
+
+    constructor(url: string) {
+        this.url = url;
+    }
+
+    private async fetchBytes(start: number, length: number): Promise<Buffer> {
+        const r = await fetch(this.url, {
+            headers: { Range: `bytes=${start}-${start + length - 1}`, 'User-Agent': 'TornusGeoPipeline/1.0' },
+            signal: AbortSignal.timeout(20_000),
+        });
+        if (!r.ok && r.status !== 206) throw new Error(`PMTiles HTTP ${r.status} bytes=${start}-${start + length - 1}`);
+        return Buffer.from(await r.arrayBuffer());
+    }
+
+    private async init(): Promise<void> {
+        if (this.rootEntries) return;
+        const head = await this.fetchBytes(0, 16384);
+        if (head.toString('ascii', 0, 7) !== 'PMTiles' || head[7] !== 3) {
+            throw new Error('Invalid PMTiles v3 header');
+        }
+        const rootOff = Number(head.readBigUInt64LE(8));
+        const rootLen = Number(head.readBigUInt64LE(16));
+        this.leafOff = Number(head.readBigUInt64LE(40));
+        this.tileDataOff = Number(head.readBigUInt64LE(56));
+        this.internalGzip = head[97] === 2;
+        const rootSlice =
+            rootOff + rootLen <= head.length
+                ? head.subarray(rootOff, rootOff + rootLen)
+                : await this.fetchBytes(rootOff, rootLen);
+        this.rootEntries = parsePmDirectory(rootSlice, this.internalGzip);
+    }
+
+    async getTile(z: number, x: number, y: number): Promise<Buffer | null> {
+        await this.init();
+        const tileId = zxyToPmTileId(z, x, y);
+        let dir = this.rootEntries!;
+        for (let depth = 0; depth < 4; depth++) {
+            const e = findPmEntry(dir, tileId);
+            if (!e) return null;
+            if (e.runLength > 0) {
+                if (tileId < e.tileId + BigInt(e.runLength)) {
+                    return this.fetchBytes(this.tileDataOff + e.offset, e.length);
+                }
+                return null;
+            }
+            const leafKey = `${e.offset}:${e.length}`;
+            let leaf = this.leafCache.get(leafKey);
+            if (!leaf) {
+                const rawLeaf = await this.fetchBytes(this.leafOff + e.offset, e.length);
+                leaf = parsePmDirectory(rawLeaf, this.internalGzip);
+                this.leafCache.set(leafKey, leaf);
+            }
+            dir = leaf;
+        }
+        return null;
+    }
+}
+
+/** Pure-Node MVT v2 protobuf polygon decoder for Overture Maps `building` layer. */
 function decodeMvtBuildingRings(rawBuf: Buffer, tileZ: number, tileX: number, tileY: number): Array<Array<[number, number]>> {
     const buf = rawBuf.length >= 2 && rawBuf[0] === 0x1f && rawBuf[1] === 0x8b ? zlib.gunzipSync(rawBuf) : rawBuf;
     const readVarint = (b: Buffer, pos: number): [number, number] => {
@@ -111,7 +278,7 @@ function decodeMvtBuildingRings(rawBuf: Buffer, tileZ: number, tileX: number, ti
                 } else if (lw === 1) lp += 8;
                 else if (lw === 5) lp += 4;
             }
-            if (layerName !== 'Building') continue;
+            if (layerName !== 'building' && layerName !== 'Building') continue;
 
             for (const fbuf of featureSlices) {
                 let fp = 0, geomType = 0;
@@ -491,13 +658,15 @@ async function main() {
 
     const osmCount = buildings.length;
 
-    // 2. MERGE SURVEYED ESRI WORLD BASEMAP V2 z15 MVT BUILDINGS (fills 100% of missing SW Segontium & Caernarfon terraces!)
-    const mvtZ = 15;
+    // 2. MERGE OPEN OVERTURE MAPS z14 BUILDING FOOTPRINTS (CDLA-Permissive-2.0 / ODbL; fills missing SW Segontium & Caernarfon terraces!)
+    const mvtZ = 14;
     const tl = latLonToTileFloat(ne.lat, sw.lon, mvtZ);
     const br = latLonToTileFloat(sw.lat, ne.lon, mvtZ);
     const tx0 = Math.floor(tl.tx), tx1 = Math.floor(br.tx);
     const ty0 = Math.floor(tl.ty), ty1 = Math.floor(br.ty);
-    console.log(`[MVT] Merging surveyed Esri World Basemap v2 z${mvtZ} tiles (${tx1 - tx0 + 1}x${ty1 - ty0 + 1})...`);
+    const overtureUrl = await resolveOvertureBuildingsPmTilesUrl();
+    const pmReader = new PureNodePmTilesReader(overtureUrl);
+    console.log(`[Overture] Merging open Overture Maps z${mvtZ} PMTiles (${tx1 - tx0 + 1}x${ty1 - ty0 + 1}) from ${overtureUrl}...`);
 
     let mvtAdded = 0;
     let syntheticId = 900_000_000;
@@ -508,13 +677,8 @@ async function main() {
             if (fs.existsSync(cacheFile) && fs.statSync(cacheFile).size > 50) {
                 buf = fs.readFileSync(cacheFile);
             } else {
-                const r = await fetch(`https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer/tile/${mvtZ}/${ty}/${tx}.pbf`, {
-                    headers: { 'User-Agent': 'TornusGeoPipeline/1.0' }, signal: AbortSignal.timeout(15_000),
-                });
-                if (r.ok) {
-                    buf = Buffer.from(await r.arrayBuffer());
-                    fs.writeFileSync(cacheFile, buf);
-                }
+                buf = await pmReader.getTile(mvtZ, tx, ty);
+                if (buf && buf.length > 0) fs.writeFileSync(cacheFile, buf);
             }
             if (!buf) continue;
             const rings = decodeMvtBuildingRings(buf, mvtZ, tx, ty);
@@ -557,7 +721,7 @@ async function main() {
     }, null, 2));
 
     const swSeg = buildings.filter((b) => b.e >= 248250 && b.e <= 248520 && b.n >= 362180 && b.n <= 362400).length;
-    console.log(`[DONE] Complete Caernarfon buildings baked: ${buildings.length} total (${osmCount} OSM + ${mvtAdded} Esri MVT surveyed gap-fills! SW Segontium jumped 11 -> ${swSeg}!)`);
+    console.log(`[DONE] Complete Caernarfon buildings baked: ${buildings.length} total (${osmCount} OSM + ${mvtAdded} Overture Maps gap-fills! SW Segontium = ${swSeg}!)`);
 }
 
 main().catch((err) => {

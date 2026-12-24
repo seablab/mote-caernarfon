@@ -206,7 +206,7 @@ export function installTornusBridge(deps: TornusBridgeDeps): void {
             spawnedPropTotalCount: props.length,
             editingGuide: {
                 spawn3DObjectsInstantHMR: 'Edit src/world/spawns.ts (`buildCustomGisOverlays(ctx)` or `buildSpawns(ctx)`) — hot-swaps in <15ms with ZERO reload! In Caernarfon mode, place any custom 3D structure, viewshed beam, archaeological findspot, or animated vehicle at exact British National Grid coordinates using `placePropAtBng(ctx.gis, id, easting, northing, mesh)` or `bngToPlanetWorld(easting, northing, ctx.gis.sampleElevation(easting, northing))`. You can also fetch any runtime-dropped GIS file (.geojson, .gpx, .csv) directly from `GET /api/tornus/datasets/` and `GET /api/tornus/datasets/<bankId>/<filename>`!',
-                eraStructuresAndLandcover: 'Edit src/world/caernarfon.ts for the 4 eras (`roman_200ad`, `medieval_1315ad`, `victorian_1890`, `modern_2026`), or edit src/shaders/shade.wgsl / emit.wgsl / field.wgsl for live Welsh land-cover, Esri satellite orthophoto draping & geology shading.',
+                eraStructuresAndLandcover: 'Edit src/world/caernarfon.ts for the 4 eras (`roman_200ad`, `medieval_1315ad`, `victorian_1890`, `modern_2026`), or edit src/shaders/shade.wgsl / emit.wgsl / field.wgsl for live Welsh land-cover, Sentinel-2 satellite imagery draping & geology shading.',
             },
         };
     };

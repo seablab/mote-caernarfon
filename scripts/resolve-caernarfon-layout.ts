@@ -1,6 +1,6 @@
 /**
  * WHY: applies Tornus's generalizable 2D Urban Spatial Conflict Resolver directly to Caernarfon's
- * fused OSM + Esri MVT building footprints (`public/gis/caernarfon/osm-buildings-poly.json`),
+ * fused OSM + Overture Maps building footprints (`public/gis/caernarfon/osm-buildings-poly.json`),
  * eliminating all clipping/merged building overlaps, enforcing clearance around hand-built hero
  * landmarks (Caernarfon Castle, Town Walls, St Mary's Church, Segontium Visitor Centre) and active
  * road carriageways, and tagging every perimeter wall edge as `s` (street frontage), `p` (shared
@@ -78,7 +78,7 @@ const exclusions: LayoutExclusionZone[] = [
     },
 ];
 
-// Prioritize surveyed OSM footprints (named/typed=3, generic OSM=2) over Esri MVT supplements (id >= 900M -> 1)
+// Prioritize surveyed OSM footprints (named/typed=3, generic OSM=2) over Overture Maps supplements (id >= 900M -> 1)
 const report = resolveUrbanLayout(
     buildings.map((b) => {
         const isMvt = b.id >= 900_000_000;

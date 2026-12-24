@@ -1,7 +1,7 @@
 /**
  * WHY: builds the geographically snapped, true 1:1 scale 4-Era Caernarfon & Segontium (North Wales)
  * Historical GIS Temporal Twin directly onto real 1.0 m Welsh Government airborne LiDAR DTM
- * (`lidar_1m.bin`), 24 km Eryri/Snowdonia DEM (`dem.bin`), 2-layer Esri World Imagery satellite
+ * (`lidar_1m.bin`), 64 km Eryri/Snowdonia DEM (`dem.bin`), Copernicus Sentinel-2 L2A satellite
  * orthophotos (`ortho_core.jpg` + `ortho_regional.jpg`), and complete OpenStreetMap true-polygon
  * vectors (`osm-buildings-poly.json`, `osm-roads.json`, `osm-historic.json`):
  *  - True 2D ear-clipping polygon building extrusion (all 2,073 real OSM footprints, never bounding boxes!)
@@ -459,7 +459,7 @@ class BngWorldBuilder {
     }
 
     /**
-     * Extrude an EXACT 2D OpenStreetMap / Esri MVT building polygon (arbitrary convex or concave L/U-shape!)
+     * Extrude an EXACT 2D OpenStreetMap / Overture Maps building polygon (arbitrary convex or concave L/U-shape!)
      * with:
      *  - Foundation skirt sunk into steep LiDAR hillsides
      *  - Exact per-edge architectural facade PBR encoding (multi-storey recessed sash windows, frames, sills,
@@ -1659,7 +1659,7 @@ function buildCaernarfonCastleAndWalls(
 }
 
 // ---------------------------------------------------------------------------
-// 6. REAL TRUE-POLYGON OSM + ESRI MVT TOWN EXTRUSION (1890 Victorian Core vs 2026 Full 2,672-Building Town)
+// 6. REAL TRUE-POLYGON OSM + OVERTURE MAPS TOWN EXTRUSION (1890 Victorian Core vs 2026 Full 2,789-Building Town)
 // ---------------------------------------------------------------------------
 function buildExtrudedOsmTown(
     gis: GisGpuResources,
@@ -1707,7 +1707,7 @@ function buildExtrudedOsmTown(
         const kind = b.kind.toLowerCase();
         const isMvtSupplement = b.id >= 900_000_000;
         const inWalledCore = pointInPolygon2D(b.e, b.n, WALLED_TOWN_INTERIOR) || (b.e >= 247880 && b.e <= 248080 && b.n >= 362660 && b.n <= 362900);
-        // Esri MVT supplemented suburban terraces are residential houses (only genuine OSM retail/commercial or walled High Street blocks get shopfronts!)
+        // Overture Maps supplemented suburban terraces are residential houses (only genuine OSM retail/commercial or walled High Street blocks get shopfronts!)
         const isCommercial = (!isMvtSupplement && (kind === 'retail' || kind === 'commercial' || kind === 'industrial' || kind === 'warehouse' || kind === 'supermarket' || kind === 'office'))
             || (inWalledCore && b.h >= 7.0 && b.id % 3 === 0);
         const isLargeFlat = !isMvtSupplement && (kind === 'supermarket' || kind === 'warehouse' || kind === 'industrial');
@@ -1732,9 +1732,9 @@ function buildExtrudedOsmTown(
 
     return tb.toProp(`caernarfon-osm-town-${mode}`, 'structure', {
         label: mode === 'modern_2026'
-            ? `2026 Modern Caernarfon (${bldCount} Surveyed OSM + Esri MVT Buildings)`
+            ? `2026 Modern Caernarfon (${bldCount} Surveyed OSM + Overture Maps Buildings)`
             : `1890 Victorian Caernarfon Core (${bldCount} Surveyed Buildings)`,
-        source: 'OpenStreetMap + Esri World Basemap v2 MVT + Wales 1 m LiDAR DSM (EPSG:27700)',
+        source: 'OpenStreetMap + Overture Maps + Wales 1 m LiDAR DSM (EPSG:27700)',
     });
 }
 
@@ -1746,7 +1746,7 @@ function buildVictorianSlateQuayAndDock(gis: GisGpuResources, includeProceduralL
     addWelshDryStoneWalls(qb, gis);
 
     // AUTHENTIC NORTH-BANK SLATE QUAY (`Cei Llechi`) directly beneath Caernarfon Castle (E 247710..247945, N 362565..362628)!
-    // Follows the real 3.2 m ODN stone embankment visible on our LiDAR & Esri orthophoto!
+    // Follows the real 3.2 m ODN stone embankment visible on our LiDAR & Sentinel-2 imagery!
     qb.addBngBox(247822, 362598, -2.8, 178, 5.9, 26, 0.34, MAT.welshStone);
 
     // AUTHENTIC NORTH VICTORIA DOCK (1870) stone quays framing the real marina basin NORTH of Walled Town!
@@ -1966,7 +1966,7 @@ export function getCaernarfonLabels(gis: GisGpuResources, era: HistoricalEra): P
     }
 
     return [
-        { id: 'lbl-castle-modern', title: 'Caernarfon Castle (UNESCO)', bng: 'SH 4779 6267', detail: 'Surveyed fortress + 2,672 OSM & Esri MVT buildings', position: at(247789, 362666, 30), accent: '#a3bffa' },
+        { id: 'lbl-castle-modern', title: 'Caernarfon Castle (UNESCO)', bng: 'SH 4779 6267', detail: 'Surveyed fortress + 2,789 OSM & Overture Maps buildings', position: at(247789, 362666, 30), accent: '#a3bffa' },
         { id: 'lbl-victoria-modern', title: 'Victoria Dock Marina', bng: 'SH 4778 6305', detail: 'Whole-Planet Earth + 64 km Wales + 1 m LiDAR DSM', position: at(247785, 363055, 18), accent: '#63b3ed' },
         { id: 'lbl-segontium-park', title: 'Segontium Archaeological Park', bng: 'SH 4852 6240', detail: 'Excavated Roman fort ringed by complete terraced streets', position: at(248521, 362398, 16), accent: '#fbd38d' },
         { id: 'lbl-snowdon', title: 'Yr Wyddfa / Dinorwig Corridor →', bng: 'SH 6098 5437', detail: '64 km North Wales DEM & satellite to 1,085 m ODN', position: at(249150, 361860, 36), accent: '#68d391' },

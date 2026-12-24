@@ -74,7 +74,7 @@ export interface Look {
     eraPasture: number;
     eraUrban: number;
     eraIndustrial: number;
-    /** 0..1 blend weight for draping real Esri World Imagery satellite orthophoto onto terrain (1.0 in 2026 Modern). */
+    /** 0..1 blend weight for draping Copernicus Sentinel-2 L2A satellite imagery onto terrain (1.0 in 2026 Modern). */
     eraOrtho: number;
 }
 

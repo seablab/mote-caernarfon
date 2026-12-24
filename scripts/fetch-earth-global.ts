@@ -1,9 +1,11 @@
 /**
  * WHY: bakes authentic Whole-Planet Earth topography + ocean coastlines (`earth_dem.bin`, 2048x1024
  * Float32 equirectangular) and Whole-Planet Earth satellite imagery (`earth_ortho.jpg`, 2048x2048
- * equirectangular) directly from AWS Open Data Mapzen Terrarium z3 + Esri World Imagery z3
- * (64 tiles each, zero API key, cached locally) so zooming out in mote from Caernarfon reveals
- * real Wales -> Anglesey -> Irish Sea -> Ireland -> Great Britain -> Europe -> Planet Earth!
+ * equirectangular) directly from AWS Open Data Mapzen Terrarium z3 + NASA GIBS Blue Marble Next
+ * Generation z4 (Public Domain, zero API key, cached locally) so zooming out in mote from Caernarfon
+ * reveals real Wales -> Anglesey -> Irish Sea -> Ireland -> Great Britain -> Europe -> Planet Earth!
+ *
+ * Attribution: NASA Visible Earth / Blue Marble Next Generation (Public Domain) & AWS Open Data Terrarium.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -123,14 +125,18 @@ async function fetchCached(url: string, file: string): Promise<Buffer> {
 }
 
 async function main() {
-    // Use z3 (8x8 = 64 tiles = 2048x2048 global Mercator) for crisp, fast Whole-Planet Earth DEM + Satellite!
+    // Use z3 (8x8 = 64 tiles) for Terrarium DEM and z4 (16x16 = 256 tiles) for crisp NASA Blue Marble Next Generation!
     const z = 3;
     const n = 2 ** z;
     const mosaicPx = n * 256; // 2048
 
+    const imgZ = 4;
+    const imgN = 2 ** imgZ;
+    const imgMosaicPx = imgN * 256; // 4096
+
     const demDir = path.join(CACHE, `terrarium-z${z}`);
-    const jpgDir = path.join(CACHE, `esri-z${z}-jpg`);
-    const pngDir = path.join(CACHE, `esri-z${z}-png`);
+    const jpgDir = path.join(CACHE, `nasa-bluemarble-z${imgZ}-jpg`);
+    const pngDir = path.join(CACHE, `nasa-bluemarble-z${imgZ}-png`);
     fs.mkdirSync(demDir, { recursive: true });
     fs.mkdirSync(jpgDir, { recursive: true });
     fs.mkdirSync(pngDir, { recursive: true });
@@ -138,7 +144,10 @@ async function main() {
     const coords: Array<[number, number]> = [];
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) coords.push([x, y]);
 
-    console.log(`[Earth] Fetching ${coords.length} AWS Terrarium z${z} + ${coords.length} Esri World Imagery z${z} global tiles...`);
+    const imgCoords: Array<[number, number]> = [];
+    for (let y = 0; y < imgN; y++) for (let x = 0; x < imgN; x++) imgCoords.push([x, y]);
+
+    console.log(`[Earth] Fetching ${coords.length} AWS Terrarium z${z} + ${imgCoords.length} NASA Blue Marble z${imgZ} global tiles...`);
     const demMosaic = new Float32Array(mosaicPx * mosaicPx);
     const jpgFiles: string[] = [];
 
@@ -159,9 +168,17 @@ async function main() {
                         demMosaic[(by + py) * mosaicPx + (bx + px)] = elev;
                     }
                 }
+            }),
+        );
+    }
+
+    for (let i = 0; i < imgCoords.length; i += 24) {
+        const batch = imgCoords.slice(i, i + 24);
+        await Promise.all(
+            batch.map(async ([x, y]) => {
                 const jpgPath = path.join(jpgDir, `${x}_${y}.jpg`);
                 await fetchCached(
-                    `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+                    `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/${imgZ}/${y}/${x}.jpeg`,
                     jpgPath,
                 );
                 jpgFiles.push(jpgPath);
@@ -171,17 +188,19 @@ async function main() {
 
     const missingPngs = jpgFiles.filter((jf) => !fs.existsSync(path.join(pngDir, path.basename(jf, '.jpg') + '.png')));
     if (missingPngs.length > 0) {
-        execFileSync('sips', ['-s', 'format', 'png', ...missingPngs, '--out', pngDir], { stdio: 'ignore' });
+        for (let i = 0; i < missingPngs.length; i += 64) {
+            execFileSync('sips', ['-s', 'format', 'png', ...missingPngs.slice(i, i + 64), '--out', pngDir], { stdio: 'ignore' });
+        }
     }
 
-    const rgbMosaic = new Uint8Array(mosaicPx * mosaicPx * 3);
-    for (const [x, y] of coords) {
+    const rgbMosaic = new Uint8Array(imgMosaicPx * imgMosaicPx * 3);
+    for (const [x, y] of imgCoords) {
         const img = decodePng(fs.readFileSync(path.join(pngDir, `${x}_${y}.png`)));
         const bx = x * 256, by = y * 256;
         for (let py = 0; py < 256; py++) {
             for (let px = 0; px < 256; px++) {
                 const src = (py * 256 + px) * img.channels;
-                const dst = ((by + py) * mosaicPx + (bx + px)) * 3;
+                const dst = ((by + py) * imgMosaicPx + (bx + px)) * 3;
                 rgbMosaic[dst] = img.data[src]!;
                 rgbMosaic[dst + 1] = img.data[src + 1]!;
                 rgbMosaic[dst + 2] = img.data[src + 2]!;
@@ -221,16 +240,16 @@ async function main() {
         const lat = 90 - ((py + 0.5) / imgS) * 180;
         for (let px = 0; px < imgS; px++) {
             const lon = ((px + 0.5) / imgS) * 360 - 180;
-            const [mx, my] = latLonToMercPx(lat, lon, mosaicPx);
-            const ix0 = ((Math.floor(mx) % mosaicPx) + mosaicPx) % mosaicPx;
-            const ix1 = (ix0 + 1) % mosaicPx;
-            const iy0 = Math.max(0, Math.min(mosaicPx - 2, Math.floor(my)));
+            const [mx, my] = latLonToMercPx(lat, lon, imgMosaicPx);
+            const ix0 = ((Math.floor(mx) % imgMosaicPx) + imgMosaicPx) % imgMosaicPx;
+            const ix1 = (ix0 + 1) % imgMosaicPx;
+            const iy0 = Math.max(0, Math.min(imgMosaicPx - 2, Math.floor(my)));
             const fx = Math.max(0, Math.min(1, mx - Math.floor(mx)));
             const fy = Math.max(0, Math.min(1, my - iy0));
-            const p00 = (iy0 * mosaicPx + ix0) * 3;
-            const p10 = (iy0 * mosaicPx + ix1) * 3;
-            const p01 = ((iy0 + 1) * mosaicPx + ix0) * 3;
-            const p11 = ((iy0 + 1) * mosaicPx + ix1) * 3;
+            const p00 = (iy0 * imgMosaicPx + ix0) * 3;
+            const p10 = (iy0 * imgMosaicPx + ix1) * 3;
+            const p01 = ((iy0 + 1) * imgMosaicPx + ix0) * 3;
+            const p11 = ((iy0 + 1) * imgMosaicPx + ix1) * 3;
             const dst = (py * imgS + px) * 3;
             for (let c = 0; c < 3; c++) {
                 const top = rgbMosaic[p00 + c]! * (1 - fx) + rgbMosaic[p10 + c]! * fx;

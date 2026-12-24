@@ -18,11 +18,11 @@ A live, geographically surveyed **1:1 scale** digital archaeology & GIS temporal
 
 ## What Is Built In
 
-- **3-Tier Whole-Planet Earth Topography & Satellite Stack:**
-  1. **Whole-Planet Earth (`6,371 km` radius sphere):** Global AWS Open Data Mapzen Terrarium elevation (`earth_dem.bin`) + Esri World Imagery (`earth_ortho.jpg`) + unified **Planetary Ocean Water** shading — zoom smoothly from street level in Caernarfon straight out to Anglesey, Wales, Great Britain, Ireland, and Europe with zero square lake or seam.
-  2. **64 × 64 km North Wales Regional Patch:** Covers all of Anglesey (*Ynys Môn*), the full Menai Strait from Beaumaris & Bangor to Caernarfon Bay, *Ynys Llanddwyn*, Lleyn Peninsula, and the Snowdonia (*Eryri*) massif up to 1,048 m ODN (despiked via outer-ring median filter).
-  3. **2 × 2 km 1.0 m Airborne LiDAR Core:** Welsh Government Natural Resources Wales `1.0 m` LiDAR DTM (`lidar_1m.bin`) paired with Esri `z17` (`~0.72 m/px`) orthophotography (`ortho_core.jpg`).
-- **2,613 Conflict-Free Surveyed Building Footprints + Exact 1.0 m LiDAR DSM Heights:** OpenStreetMap API v0.6 (`2,079` footprints) fused with Esri World Basemap v2 `z15` MVT `Building` polygons (`+593` terraced blocks) and Welsh Government `1.0 m` LiDAR DSM-minus-DTM eaves/ridge heights, cleaned by Tornus's `UrbanLayout` 2D spatial conflict resolver (`2,672 → 2,613` footprints, zero overlapping buildings, `2,550` shared terraced party walls and `6,170` street frontages tagged).
+- **3-Tier Whole-Planet Earth Topography & Open Satellite Stack:**
+  1. **Whole-Planet Earth (`6,371 km` radius sphere):** Global AWS Open Data Mapzen Terrarium elevation (`earth_dem.bin`) + NASA Blue Marble Next Generation (`earth_ortho.jpg`, Public Domain) + unified **Planetary Ocean Water** shading — zoom smoothly from street level in Caernarfon straight out to Anglesey, Wales, Great Britain, Ireland, and Europe with zero square lake or seam.
+  2. **64 × 64 km North Wales Regional Patch:** Covers all of Anglesey (*Ynys Môn*), the full Menai Strait from Beaumaris & Bangor to Caernarfon Bay, *Ynys Llanddwyn*, Lleyn Peninsula, and the Snowdonia (*Eryri*) massif up to 1,048 m ODN (despiked via outer-ring median filter), draped with cloudless EU Copernicus Sentinel-2 L2A imagery (`ortho_regional.jpg`, `10 m/px`).
+  3. **2 × 2 km 1.0 m Airborne LiDAR Core:** Welsh Government Natural Resources Wales `1.0 m` LiDAR DTM (`lidar_1m.bin`, OGL v3.0) paired with Copernicus Sentinel-2 L2A imagery (`ortho_core.jpg`) and photographed CC0 PBR ground micro-detail.
+- **2,789 Conflict-Free Surveyed Building Footprints + Exact 1.0 m LiDAR DSM Heights:** OpenStreetMap API v0.6 (`2,079` footprints) fused with Overture Maps building footprints (`+733` gap-fill blocks, CDLA-Permissive-2.0 / ODbL) and Welsh Government `1.0 m` LiDAR DSM-minus-DTM eaves/ridge heights, cleaned by Tornus's `UrbanLayout` 2D spatial conflict resolver (`2,812 → 2,789` footprints, zero overlapping buildings, `2,610` shared terraced party walls and `6,859` street frontages tagged).
 - **Street-Aware Architectural Facade PBR, 3D SDF Window Reveals & Pitched Welsh Slate Roofs:** World-space procedural facade shader in `src/shaders/props.wgsl` rendering solid masonry on shared party walls, dressed limestone corner quoins, painted Welsh front doors and multi-pane commercial shopfronts strictly on street-facing facades, raymarched 18 cm 3D stone window reveals with analytical reveal sun shadows, 3D interior room parallax, grazing Fresnel glazing, stone sills & lintels, dressed stone plinths, rainwater gutters, and 1315 AD half-timbered burgage facades, paired with principal-axis pitched Penrhyn/Dinorwig blue-grey Welsh slate roofs.
 - **Native WGSL Visibility Bitmask Ambient Occlusion (VBAO), Multi-Bounce GI & Dual-Lobe Compute Bloom:** Single-dispatch screen-space compute pass in `src/shaders/vbao.wgsl` (zero storage buffers, zero extra textures) combining 32-bit hemisphere visibility bitmask contact shadows and single-bounce colour bleed across walls, kerbs, sidewalks, and bridge arches (`mote.ao(0..2)`) with a dual-lobe HDR highlight bloom (`mote.bloom(0..2.5)`), plus 14-step jittered secant Screen-Space Reflections on River Seiont and Menai Strait water.
 - **9-Vertex Procedural UK Streets, Raised Granite Curbs, Flagstone Sidewalks & Welded Viaducts:** Continuous 9-vertex road ribbons (`verge skirt → flagstone sidewalk → 14 cm raised granite curb → gutter → crowned carriageway`) with flush `5.5 m` junction curb tapering, smooth continuous curved dressed-stone bridge parapets and viaduct fascias, and world-space procedural WGSL roadway PBR (weathered British asphalt with tire wear, dashed lane lines, double-yellows, and storm drains in 2026; granite cobbles and gleaming metallic Welsh Highland narrow-gauge steel rails in 1890; cobbled Roman highway in 200 AD).
@@ -30,7 +30,7 @@ A live, geographically surveyed **1:1 scale** digital archaeology & GIS temporal
   - **`200 AD Roman`** — Surveyed `164 × 138 m` *Segontium* Auxiliary Fort aligned to real OSM Roman road & Constantine Road axes, smooth terrain-draped Sarn Helen ribbon road, timber wharf, vicus, and 760 GPU-instanced Welsh oaks.
   - **`1315 AD Medieval`** — Surveyed 9-tower Caernarfon Castle at 1:1 Cadw scale, 238-vertex `Muriau Tref` town walls & gates, intra-mural half-timbered burgage borough, cutwater stone bridge, and rigged wooden cogs reflecting in Beer-Lambert SSR River Seiont water.
   - **`1890 Victorian`** — North-Bank Slate Quay (*Cei Llechi*), North Victoria Dock (1870), Pont yr Aber Swing Bridge, Dinorwig narrow-gauge railway, iron jib cranes, rigged slate schooner, and historic 19th-century town envelope.
-  - **`2026 Modern`** — Real Esri World Imagery draped on 1.0 m Wales LiDAR + all 2,613 conflict-free surveyed OSM/MVT buildings + complete 9-vertex procedural UK streets, curbs, sidewalks & viaducts + excavated *Segontium* Archaeological Park.
+  - **`2026 Modern`** — EU Copernicus Sentinel-2 L2A imagery blended with CC0 PBR ground detail on 1.0 m Wales LiDAR + all 2,789 conflict-free surveyed OSM + Overture Maps buildings + complete 9-vertex procedural UK streets, curbs, sidewalks & viaducts + excavated *Segontium* Archaeological Park.
 - **Drop-In GIS / Historical `SPxF` Datasets (`data/drop-in-samples/`):** Includes `segontium-mithraeum-and-watchtowers.geojson` (plus Roman, Medieval, and Victorian historical corpus briefs in `data/historical-corpus/`) ready to drag and drop into Tornus's live `SPxF` drawer.
 
 ---
@@ -47,7 +47,7 @@ A live, geographically surveyed **1:1 scale** digital archaeology & GIS temporal
 
 ### Option A — Standalone Viewer (No API key needed)
 
-All 47 MB of pre-baked Caernarfon/Wales/Earth GIS elevation, orthophoto, and OSM+MVT vector files are already included in `public/gis/caernarfon/`.
+All pre-baked Caernarfon/Wales/Earth GIS elevation, open satellite imagery, and OSM + Overture Maps vector files are already included in `public/gis/caernarfon/`.
 
 ```bash
 git clone https://github.com/seablab/mote-caernarfon.git
@@ -82,6 +82,8 @@ Inside the browser HUD:
 - **Core WebGPU Gaussian Splat Engine:** [`3merillon/mote`](https://github.com/3merillon/mote) — MIT License (`Copyright (c) 2026 3merillon`; includes merged hull blocks & separable refine by `@HYowshi` in `#5` and optional `shader-f16` by `@gerrywastaken` in `#1`).
 - **1.0 m Airborne LiDAR DTM & DSM:** Natural Resources Wales / Welsh Government DataMapWales (Open Government Licence v3.0).
 - **Regional & Global Elevation:** AWS Open Data Mapzen Terrarium tiles.
-- **Satellite Imagery & MVT Building Footprints:** Esri World Imagery & Esri World Basemap v2 VectorTileServer.
+- **Whole-Planet Satellite Imagery:** NASA Visible Earth / Blue Marble Next Generation (Public Domain).
+- **Regional & Core Satellite Imagery:** Contains modified Copernicus Sentinel data 2026 (ESA / AWS Open Data Sentinel-2 L2A COGs, EU Copernicus Open Data).
+- **Supplemental Building Footprints:** Overture Maps Foundation (CDLA-Permissive-2.0 / ODbL).
 - **Vector Footprints, Roads & Historic Sites:** © OpenStreetMap contributors (ODbL).
 - **PBR Surface Textures & 3D `glTF 2.0` Ships/Flora:** [Poly Haven](https://polyhaven.com) (CC0 1.0 Public Domain).
